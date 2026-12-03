@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & OS
+.env
+.env.*
+.DS_Store
+Thumbs.db
+
+# Data & ML generated outputs (struktur folder tetap terjaga via .gitkeep)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+ml/artifacts/*.joblib
+ml/artifacts/samples/*
+!ml/artifacts/.gitkeep
+!ml/artifacts/samples/.gitkeep
+
+# Backend runtime storage & SQLite DB
+backend/storage/*
+!backend/storage/.gitkeep
+backend/*.db
+backend/*.sqlite3
+
+# Node / Vite / Svelte
+frontend/node_modules/
+frontend/dist/

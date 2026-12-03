@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-frame: #F4EFE8;
+  --color-sheet: #FCFBF8;
+  --color-raised: #F6F1EA;
+  --color-active-pill: #E7DCCE;
+  --color-hover-pill: #EDE5DA;
+  --color-border: #E6DDD2;
+  --color-rule: #EFE8DF;
+  --color-control: #C7BCB0;
+  --color-ink: #221C18;
+  --color-muted: #5E554D;
+  --color-subtle: #786E65;
+  --color-roast: #7A4420;
+  --color-roast-soft: #F3E9DF;
+  --color-stage: #171412;
+  --color-stage-border: #2C2622;
+
+  /* Blueprint SSOT semantic bounding-box palette (ml/config.py) */
+  --color-premium: #22C55E; /* taste-skill-ignore */
+  --color-premium-ink: #15803D;
+  --color-premium-bg: #E8F7EE;
+  --color-peaberry: #F59E0B; /* taste-skill-ignore */
+  --color-peaberry-ink: #B45309;
+  --color-peaberry-bg: #FEF4DC;
+  --color-defect: #EF4444; /* taste-skill-ignore */
+  --color-defect-ink: #B91C1C;
+  --color-defect-bg: #FDEAEA;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    background-color: var(--color-frame);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-frame);
+    color: var(--color-ink);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog::backdrop {
+    background-color: rgb(23 20 18 / 0.45);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-control) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: #D3C8BC;
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: #B4A798;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.prose-measure {
+  max-width: 65ch;
+}
+
+/* Solid dark optical stage so white USK-Coffee frames & masks stand out cleanly */
+.specimen-mat {
+  background-color: #171412;
+}
+
+@keyframes shimmer-pulse {
+  0%, 100% {
+    background-color: #EFE8DF;
+  }
+  50% {
+    background-color: #E6DDD2;
+  }
+}
+
+.skeleton-shimmer {
+  animation: shimmer-pulse 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
