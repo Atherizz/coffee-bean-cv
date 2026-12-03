@@ -1,51 +1,78 @@
-# Coffee Bean Quality CV & Web Platform
+# Coffee Bean Quality Inspection (Classical CV & ML)
 
-Project Akhir Pengolahan Citra dan Visi Komputer (PCVK) — Semester 5.
-Implementasi pipeline **Computer Vision & Machine Learning klasik (non-deep-learning)** untuk klasifikasi mutu biji kopi **USK-Coffee** (`Defect`, `Peaberry`, `Premium`), dilengkapi mode inspeksi **Single-Bean** & **Multi-Bean (Watershed)** serta aplikasi web **FastAPI + Vite/Svelte**.
+An end-to-end computer vision and classical machine learning platform for classifying Arabica coffee bean quality on the **USK-Coffee** dataset (`Defect`, `Peaberry`, `Premium`). Built strictly with conventional image processing and non-deep-learning classifiers, paired with an interactive inspection web dashboard.
 
 ---
 
-## Struktur Repository
+## Overview
+
+Rather than relying on end-to-end neural networks, this system separates **explicit visual feature engineering** from **interpretable classical classification**:
+
+1. **Segmentation & ROI Normalization**
+   * **Single-Bean Mode:** Aspect-preserving white-padded normalization (`500×500`), `BGR → CIE L*a*b*` color conversion, `K-means (K=2)` foreground clustering, and morphological filtering (closing, opening, largest-component selection, and dilation).
+   * **Multi-Bean (Batch) Mode:** Multi-object separation via `Distance-Transform`, local peak markers, and `Watershed` segmentation to isolate touching beans into individual ROIs and bounding boxes.
+
+2. **Handcrafted Feature Extraction (49 Features)**
+   Computed strictly inside the binary foreground mask (`mask > 0`):
+   * **Color (18 features):** Mean and standard deviation across `RGB`, `HSV`, and `CIE L*a*b*` channels.
+   * **Texture (26 features):** Tight-cropped `GLCM` (`contrast`, `dissimilarity`, `homogeneity`, `energy`, `correlation`, `ASM` across `0°`, `45°`, `90°`, `135°` at `d=1`) plus masked grayscale intensity mean and standard deviation.
+   * **Shape (5 features):** Contour `area`, `perimeter`, `circularity`, `eccentricity`, and `solidity`.
+
+3. **Classical ML Benchmark & Evaluation**
+   * Side-by-side comparison of **SVM (RBF)**, **Random Forest**, **KNN**, and **LDA** trained with `StandardScaler` and `GridSearchCV` under two representations: **All 49 Features** vs. **PCA (95% variance)**.
+   * Feature group **ablation study** (*Color Only*, *Texture Only*, *Shape Only*, *Combined*) and Random Forest **MDI Feature Importance**.
+
+4. **Web Inspection Dashboard**
+   * Interactive frontend built with **Vite + Svelte 5 + Tailwind CSS v4** and a **FastAPI + SQLite** backend surface.
+   * Includes a 4-stage visual pipeline viewer (`Original → CIE L*a*b* → Segmentation Mask → Detection Overlay`), per-bean probability and 49-feature explorer, benchmark comparison charts, and inspection history.
+
+---
+
+## Tech Stack
+
+* **Computer Vision & ML:** Python (`>= 3.10`), OpenCV, scikit-image, scikit-learn, NumPy, SciPy, Pandas, joblib
+* **Backend:** FastAPI, Uvicorn, SQLite
+* **Frontend:** Vite, Svelte 5, TypeScript, Tailwind CSS v4
+
+---
+
+## Project Structure
 
 ```text
 coffee-bean-cv/
-├── pyproject.toml        # Daftar dependency Python bersama
-├── .gitignore
+├── pyproject.toml          # Shared Python dependencies for CV/ML and backend
 ├── README.md
 ├── data/
-│   ├── raw/              # Letakkan dataset USK-Coffee: defect/, peaberry/, premium/ (di-ignore Git)
-│   └── processed/        # Output split.csv & features.csv (di-ignore Git)
+│   ├── raw/                # USK-Coffee image classes: defect/, peaberry/, premium/
+│   └── processed/          # Generated train/val/test split & extracted feature tables
 ├── ml/
-│   ├── __init__.py
-│   ├── cv/               # Track 1 (segmentasi) & Track 2 (ekstraksi fitur)
-│   ├── scripts/          # Skrip prepare_split & build_features
-│   └── artifacts/        # Output model_bundle.joblib, benchmark_report.json, & samples/
-├── tests/                # Unit test & smoke test pipeline CV+ML
-├── backend/              # API FastAPI + SQLite + storage visual (area Web)
-└── frontend/             # UI Vite + Svelte + Tailwind CSS (area Web)
+│   ├── cv/                 # Image segmentation and 49-feature extraction modules
+│   ├── scripts/            # Dataset preparation and batch feature extraction scripts
+│   └── artifacts/          # Trained model bundle, benchmark report JSON, and demo samples
+├── tests/                  # Automated unit and pipeline integration tests (pytest)
+├── backend/                # FastAPI REST API, SQLite persistence, and image storage
+└── frontend/               # Vite + Svelte 5 inspection & benchmark web application
 ```
 
 ---
 
-## Setup Awal (Untuk Setiap Anggota Tim)
+## Getting Started
 
-### 1. Buat Virtual Environment & Install Dependency Python
-Pastikan semua anggota memakai versi Python (disarankan `3.11`) dan versi library yang sama:
+### 1. Python Environment
+
+Create and activate a virtual environment from the repository root, then install the package with development dependencies:
 
 ```powershell
-# Di root folder coffee-bean-cv/
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 
-# Install package proyek beserta dev dependencies (pytest, dll.)
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
 ```
 
-> **Tips sinkronisasi tim:** Setelah setup pertama berhasil, jalankan `pip freeze > requirements.txt` di `main` agar seluruh anggota cukup menjalankan `pip install -r requirements.txt` dengan versi `scikit-learn`, `scikit-image`, `opencv-python`, dan `joblib` yang identik.
+### 2. Dataset Placement
 
-### 2. Siapkan Dataset Mentah (`data/raw/`)
-Folder `data/raw/` sengaja di-ignore Git agar repo tetap ringan. Unduh dataset **USK-Coffee** dari Google Drive tim dan letakkan persis dengan struktur:
+Download the **USK-Coffee** dataset and place the three selected class folders inside `data/raw/` (ignored by Git):
 
 ```text
 data/raw/
@@ -54,37 +81,26 @@ data/raw/
 └── premium/
 ```
 
----
-
-## Pembagian Track Pipeline CV & ML (3 Anggota)
-
-Aplikasi Web (`backend/` + `frontend/`) dikelola terpisah oleh **Savero**, sedangkan pipeline CV & ML dibagi menjadi 3 track:
-
-1. **Track 1 — Data Prep & Segmentasi Citra (`feat/segmentation`)**
-   * Membuat kurasi & stratified split (`split.csv`) dan sampel uji.
-   * Mengimplementasikan segmentasi **Single-Bean** (`CIE L*a*b* + K-means K=2 + morfologi`) serta **Multi-Bean** (`Distance-Transform + Watershed`).
-2. **Track 2 — Ekstraksi Fitur & Analisis Fitur (`feat/features`)**
-   * Mengimplementasikan ekstraksi ciri warna (`RGB/HSV/L*a*b*`), tekstur (`GLCM 4 sudut + grayscale`), dan bentuk (`area, perimeter, circularity, eccentricity, solidity`) pada area mask.
-   * Membangun pembangkit tabel fitur massal (`features.csv`) serta validasi `StandardScaler` & analisis `PCA`.
-3. **Track 3 — Training Model, Evaluasi & Inference Wrapper (`feat/training-eval`)**
-   * Melatih & membandingkan 4 algoritma klasik (`SVM RBF`, `Random Forest`, `KNN`, `LDA`) pada skenario *All Features* vs *PCA*, **Uji Ablasi**, dan **MDI Feature Importance**.
-   * Mengekspor model pemenang (`model_bundle.joblib`), laporan (`benchmark_report.json`), wrapper `predict()` untuk API backend, dan skrip tes di `tests/`.
-
----
-
-## Aturan Kerja Bersama
-
-1. **Kunci Kontrak Awal (`ml/config.py` di `main`):** Sebelum masing-masing branch mulai menulis implementasi, sepakati dulu konstanta bersama (`CLASS_NAMES`, `IMAGE_SIZE`, `RANDOM_STATE`, daftar `FEATURE_NAMES`, dan format return dictionary antarfungsi). Jangan ubah `ml/config.py` sepihak tanpa konfirmasi tim.
-2. **Alur Estafet Ringan:** Track 1 memprioritaskan `split.csv` + segmentasi **Single-Bean** terlebih dahulu agar Track 2 segera dapat mengekstrak `features.csv` sambil Track 1 melanjutkan **Multi-Bean Watershed**.
-3. **Bekerja di Branch Masing-Masing:** Hindari mengedit file di luar area track masing-masing untuk mencegah *merge conflict*.
-4. **Jangan Commit Data Besar:** Pastikan foto di `data/raw/` dan file besar di `data/processed/` / `*.joblib` tidak masuk commit Git.
-
----
-
-## Menjalankan Frontend (Opsional / Pengembangan Web)
+### 3. Frontend Web App
 
 ```powershell
 cd frontend
-npm install   # atau: bun install
-npm run dev   # atau: bun run dev
+npm install        # or: bun install
+npm run dev        # start Vite dev server (http://localhost:5173)
 ```
+
+Useful frontend checks:
+
+```powershell
+npm run check      # run svelte-check & TypeScript diagnostics
+npm run build      # create production bundle in frontend/dist/
+```
+
+---
+
+## References
+
+* **USK-Coffee Dataset:** Three-class Arabica green bean subset (`Defect`, `Peaberry`, `Premium`).
+* **Septiarini et al. (2024):** CIE `L*a*b*` `K-means (K=2)` + morphological dilation segmentation, multi-feature extraction, and PCA evaluation.
+* **Dini, F. W., & Suhendar, A. (2025):** *Application of Support Vector Machine Algorithm and Image Processing in Coffee Bean Quality Classification*, *bit-Tech*, 8(2), 2532–2543.
+* **Army, W. L., Fadlil, A., & Sunardi (2026):** *Random Forest Implementation for Indonesian Coffee Identification Based on Digital Image Feature Extraction*, *SinkrOn*, 10(4), 2405–2415.
