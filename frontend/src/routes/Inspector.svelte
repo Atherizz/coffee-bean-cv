@@ -15,7 +15,7 @@
 
   let samples = $state<SampleItem[]>([]);
   let samplesLoading = $state(true);
-  let selectedMode = $state<InspectMode>('auto');
+  let selectedMode = $state<InspectMode>('single');
   let selectedFile = $state<File | null>(null);
   let selectedFilePreview = $state<string | null>(null);
   let activeSampleId = $state<string | null>(null);
@@ -32,24 +32,18 @@
     id: InspectMode;
     label: string;
     hint: string;
-    icon: 'sparkles' | 'focus' | 'layers';
+    icon: 'focus' | 'layers';
   }> = [
-    {
-      id: 'auto',
-      label: 'Auto',
-      hint: 'Deteksi otomatis single atau batch',
-      icon: 'sparkles',
-    },
     {
       id: 'single',
       label: 'Single',
-      hint: 'L*a*b* K-means (K=2) + Dilasi',
+      hint: 'Satu biji per foto · L*a*b* K-means + Dilasi',
       icon: 'focus',
     },
     {
       id: 'batch',
       label: 'Batch',
-      hint: 'Contour + Distance Watershed',
+      hint: 'Banyak biji dalam satu foto · Watershed',
       icon: 'layers',
     },
   ];
@@ -111,8 +105,10 @@
   async function runSampleInspection(sample: SampleItem) {
     setUploadedFile(null);
     activeSampleId = sample.id;
-    const modeToUse = sample.mode_hint && selectedMode === 'auto' ? sample.mode_hint : selectedMode;
-    await executeInspect({ sampleId: sample.id, mode: modeToUse });
+    // A tray sample must be inspected in batch mode, otherwise the single-bean
+    // path keeps only the largest component and silently drops the other beans.
+    if (sample.mode_hint) selectedMode = sample.mode_hint;
+    await executeInspect({ sampleId: sample.id, mode: selectedMode });
   }
 
   async function executeInspect(params: { file?: File; sampleId?: string; mode: InspectMode }) {
@@ -240,7 +236,13 @@
                 role="radio"
                 aria-checked={active}
                 title={modeOpt.hint}
-                onclick={() => (selectedMode = modeOpt.id)}
+                onclick={() => {
+                  selectedMode = modeOpt.id;
+                  // A result belongs to the mode that produced it; switching mode
+                  // without re-running would label a stale single-bean result as batch.
+                  result = null;
+                  errorMsg = null;
+                }}
                 class="inline-flex min-h-[44px] md:min-h-[34px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium transition-colors {active
                   ? 'bg-active-pill text-ink'
                   : 'text-muted hover:text-ink'}"

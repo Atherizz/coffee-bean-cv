@@ -60,12 +60,22 @@
       });
   });
 
-  const tabs: Array<{ id: GroupTab; label: string; count: number }> = [
-    { id: 'all', label: 'Semua', count: 49 },
-    { id: 'color', label: 'Warna', count: 18 },
-    { id: 'texture', label: 'Tekstur GLCM', count: 26 },
-    { id: 'shape', label: 'Bentuk', count: 5 },
-  ];
+  // Counts come from the payload, not from the 49-feature contract: until Track 2
+  // lands only the 5 shape descriptors exist, and a hardcoded "(49)" would claim
+  // values the table cannot show.
+  const tabs = $derived.by(() => {
+    const color = Object.keys(grouped.color).length;
+    const texture = Object.keys(grouped.texture).length;
+    const shape = Object.keys(grouped.shape).length;
+    return [
+      { id: 'all' as GroupTab, label: 'Semua', count: color + texture + shape },
+      { id: 'color' as GroupTab, label: 'Warna', count: color },
+      { id: 'texture' as GroupTab, label: 'Tekstur GLCM', count: texture },
+      { id: 'shape' as GroupTab, label: 'Bentuk', count: shape },
+    ];
+  });
+
+  const totalFeatures = $derived(tabs[0].count);
 
   function formatNumber(val: number, decimals: number): string {
     if (!Number.isFinite(val)) return '—';
@@ -79,7 +89,7 @@
 <div class="flex flex-col gap-3">
   <div>
     <h3 class="text-sm font-semibold text-ink">
-      Matriks 49 Fitur Ekstraksi · Biji #{beanIndex}
+      Matriks {totalFeatures} Fitur Ekstraksi · Biji #{beanIndex}
     </h3>
     <p class="text-xs text-muted">
       Warna (RGB/HSV/L*a*b* pada mask) + Tekstur GLCM (d=1, 4 sudut) + Morfologi kontur.
@@ -133,12 +143,12 @@
 
   <div
     role="region"
-    aria-label="Tabel nilai 49 fitur"
+    aria-label="Tabel nilai {totalFeatures} fitur"
     class="max-h-[340px] overflow-auto border-y border-rule"
   >
     <table class="w-full border-collapse text-left text-[13px]">
       <caption class="sr-only">
-        Daftar nilai 49 fitur ekstraksi citra untuk biji #{beanIndex}
+        Daftar nilai {totalFeatures} fitur ekstraksi citra untuk biji #{beanIndex}
       </caption>
       <thead class="sticky top-0 z-10 bg-raised text-xs font-medium text-muted">
         <tr class="border-b border-border">
@@ -151,7 +161,14 @@
         {#if flatEntries.length === 0}
           <tr>
             <td colspan="3" class="px-3 py-6 text-center text-xs text-muted">
-              Tidak ada fitur yang cocok dengan kata kunci "{query}".
+              {#if query}
+                Tidak ada fitur yang cocok dengan kata kunci "{query}".
+              {:else if activeTab === 'color' || activeTab === 'texture'}
+                Kelompok fitur ini belum diekstraksi. Menunggu Track 2
+                (`ml.cv.features.extract_features`).
+              {:else}
+                Belum ada nilai fitur pada hasil inspeksi ini.
+              {/if}
             </td>
           </tr>
         {:else}

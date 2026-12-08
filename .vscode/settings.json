@@ -1,0 +1,26 @@
+{
+    "python-envs.defaultEnvManager": "ms-python.python:venv",
+    "files.exclude": {
+        "**/__pycache__": true,
+        "**/.pytest_cache": true,
+        "**/.ruff_cache": true,
+        "**/.mypy_cache": true,
+        "**/*.egg-info": true,
+        "**/.venv": true,
+        "**/.coverage": true,
+        "**/htmlcov": true,
+        "**/.ipynb_checkpoints": true
+    },
+    "search.exclude": {
+        "**/__pycache__": true,
+        "**/.pytest_cache": true,
+        "**/.ruff_cache": true,
+        "**/.mypy_cache": true,
+        "**/*.egg-info": true,
+        "**/.venv": true,
+        "**/.coverage": true,
+        "**/htmlcov": true,
+        "**/.ipynb_checkpoints": true
+    },
+
+}
