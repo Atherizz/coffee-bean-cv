@@ -175,7 +175,7 @@
         <div class="mt-1 flex flex-wrap gap-1.5">
           {#each Object.entries(selectedModel.best_params ?? {}) as [paramKey, paramVal] (paramKey)}
             <span class="rounded bg-sheet px-2 py-0.5 font-mono text-[11px] text-ink border border-border">
-              {paramKey}={String(paramVal)}
+              {paramKey}={paramVal === null ? 'None' : String(paramVal)}
             </span>
           {/each}
         </div>

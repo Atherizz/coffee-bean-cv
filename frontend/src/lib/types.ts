@@ -1,6 +1,6 @@
 export type BeanClass = 'Defect' | 'Peaberry' | 'Premium';
 
-export type InspectMode = 'auto' | 'single' | 'batch';
+export type InspectMode = 'single' | 'batch';
 export type UsedMode = 'single' | 'batch';
 export type AppRoute = 'inspector' | 'benchmark' | 'history';
 
@@ -80,7 +80,7 @@ export interface BenchmarkModel {
   macro_recall: number;
   macro_f1: number;
   roc_auc: number;
-  best_params: Record<string, string | number | boolean>;
+  best_params: Record<string, string | number | boolean | null>;
   confusion_matrix: number[][];
   per_class: Record<BeanClass, PerClassMetrics>;
 }
