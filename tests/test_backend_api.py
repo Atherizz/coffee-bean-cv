@@ -145,6 +145,12 @@ def test_inspect_single_persists_record_and_stage_images(
         "eccentricity",
         "solidity",
     }
+    # The full 49-feature contract reaches the UI, not just the shape group.
+    assert len(bean["features"]["color"]) == 18
+    assert len(bean["features"]["texture"]) == 26
+    total = sum(len(bean["features"][group]) for group in ("color", "texture", "shape"))
+    assert total == 49
+    assert all(isinstance(value, float) for value in bean["features"]["color"].values())
 
     for key in ("original_url", "lab_url", "mask_url", "overlay_url"):
         url = body["visuals"][key]
@@ -412,3 +418,20 @@ def test_benchmark_accepts_null_hyperparameters(client: TestClient, tmp_path: Pa
     served = client.get("/api/benchmark").json()
     assert served["is_mock"] is False
     assert served["models"][2]["best_params"]["max_depth"] is None
+
+
+def test_inspect_rejects_an_image_without_a_bean(client: TestClient) -> None:
+    """A blank photo still produces a mask, just an empty one. Reporting a
+    confident prediction from it would be worse than an explicit error."""
+    blank = np.full((500, 500, 3), 255, dtype=np.uint8)
+
+    response = client.post(
+        "/api/inspect",
+        files={"file": ("blank.png", _png(blank), "image/png")},
+        data={"mode": "single"},
+    )
+
+    assert response.status_code == 422
+    body = response.json()
+    assert body["error_code"] == "NO_BEAN_DETECTED"
+    assert client.get("/api/history").json() == []
