@@ -17,7 +17,11 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+# ML generated artifacts: produced by ml/train.py, shared via Google Drive
+# (see AGENTS.md). Committing them would let a stale report or bundle be served
+# as if it were freshly trained.
 ml/artifacts/*.joblib
+ml/artifacts/*.json
 ml/artifacts/samples/*
 !ml/artifacts/.gitkeep
 !ml/artifacts/samples/.gitkeep
