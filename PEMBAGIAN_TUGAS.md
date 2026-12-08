@@ -1,28 +1,43 @@
 # Pembagian Tugas & Panduan Koordinasi Tim: Pipeline CV & ML (PCVK)
 
-Dokumen ini menjadi acuan kerja **3 anggota tim** khusus untuk pembangunan **pipeline Computer Vision & Machine Learning klasik (non-deep-learning)** dari awal pada proyek klasifikasi mutu biji kopi **USK-Coffee** (`Defect`, `Peaberry`, `Premium`).
+Dokumen ini menjadi acuan kerja **3 anggota tim** untuk membangun **pipeline Computer Vision & Machine Learning klasik (non-deep-learning)** pada proyek klasifikasi mutu biji kopi **USK-Coffee** (`Defect`, `Peaberry`, `Premium`).
 
 > **Catatan cakupan:** Pengembangan aplikasi Web (`backend/` API + `frontend/` UI) ditangani terpisah oleh **Savero** di luar pembagian 3 track pipeline di bawah ini, sehingga tim fokus penuh pada kualitas segmentasi citra, ekstraksi fitur, dan pemodelan ML.
 
 ---
 
-## Ringkasan Alur Pipeline
+## Ringkasan Alur Kerja: VSCode + Google Colab + Google Drive
+
+Agar proses Computer Vision mudah dipresentasikan secara visual sekaligus terintegrasi rapi ke Backend Website, setiap track dikerjakan di **1 notebook Colab (`ml/notebooks/*.ipynb`)** yang terhubung ke kontrak repo (`ml/config.py`) dan **Google Drive bersama**:
 
 ```text
-Dataset USK-Coffee (3 Kelas)
-  └──▶ Track 1: Data Prep & Segmentasi Citra (Savero)
-         │  kirim: split.csv + ROI (500x500) + Mask + Bbox
+Google Drive Tim (MyDrive/PCVK_CoffeeBean/data/raw/)
+  └──▶ Colab 01 — Savero (ml/notebooks/01_savero_data_and_segmentation.ipynb)
+         │  simpan kode final -> ml/cv/segmentation.py & ml/scripts/prepare_split.py
+         │  ekspor Drive -> outputs/split.csv + outputs/samples/
          ▼
-       Track 2: Ekstraksi 49 Fitur CV & Analisis Fitur (Jia)
-         │  kirim: features.csv + extract_features()
+       Colab 02 — Jia (ml/notebooks/02_jia_features_and_pca.ipynb)
+         │  lengkapi cell # TODO -> simpan fungsi final -> ml/cv/features.py
+         │  ekspor Drive -> outputs/features.csv
          ▼
-       Track 3: Training 4 Model, Evaluasi & Inference Wrapper (Alpret)
-         │  kirim: model_bundle.joblib + benchmark_report.json + predict()
+       Colab 03 — Alpret (ml/notebooks/03_alpret_train_eval_export.ipynb)
+         │  lengkapi cell # TODO -> simpan wrapper final -> ml/inference.py
+         │  ekspor Drive -> outputs/artifacts/ (model_bundle.joblib + benchmark_report.json)
          ▼
        Website Platform: FastAPI + Vite/Svelte (Savero)
+         └─ baca ml/artifacts/* + import ml.inference.CoffeeBeanClassifier
 ```
 
-*(Penempatan Track 2 dan Track 3 dapat ditukar secara fleksibel sesuai kenyamanan masing-masing anggota, selama kontrak input/output antartrack tetap diikuti.)*
+*(Penempatan Track 2 dan Track 3 dapat ditukar sesuai kesepakatan anggota, selama kontrak input/output antartrack tetap diikuti.)*
+
+---
+
+## Referensi 3 Jurnal Final (Acuan Metodologi)
+
+Seluruh rancangan pipeline menyintesis 3 jurnal utama kelompok:
+1. **Septiarini et al. (2024)** (*IAES IJ-AI*) — acuan normalisasi `500×500`, ruang warna `CIE L*a*b*`, segmentasi `K-means (K=2)` + dilasi morfologi, ekstraksi multi-fitur, dan reduksi dimensi `PCA`.
+2. **Army, Fadlil, & Sunardi (2026)** (*SinkrOn*) — acuan `GLCM` 4 sudut (`0°, 45°, 90°, 135°`), statistik warna `RGB`, `Random Forest` + `GridSearchCV` 5-fold, dan analisis **MDI Feature Importance**.
+3. **Dini & Suhendar (2025)** (*bit-Tech*) — acuan fitur bentuk (`area`, `perimeter`, `circularity`), statistik intensitas (`gray_mean`, `gray_std`), `StandardScaler`, **SVM (kernel RBF)**, serta pengembangan **multi-bean** (Watershed) untuk mengatasi keterbatasan citra tunggal.
 
 ---
 
@@ -33,25 +48,24 @@ Dataset USK-Coffee (3 Kelas)
 **Tujuan utama:** Menghasilkan potongan gambar biji kopi yang bersih (**ROI**) beserta **mask biner** (`0` = latar belakang, `255` = objek biji) agar warna latar/meja tidak ikut terhitung saat ekstraksi fitur, sekaligus memisahkan banyak biji dalam satu foto.
 
 * **File eksklusif yang dipegang (branch `feat/segmentation`):**
+  * `ml/notebooks/01_savero_data_and_segmentation.ipynb` — notebook Colab Track 1 + visualisasi presentasi
   * `ml/scripts/prepare_split.py` — kurasi, stratified split, dan sampel uji
   * `ml/cv/segmentation.py` — fungsi segmentasi single-bean & multi-bean
-  * *(Opsional, jika membuat unit test mandiri)*: buat file baru `tests/test_segmentation.py` (jangan mengedit file test integrasi milik Track 3).
 * **Ruang lingkup teknis:**
   1. **Kurasi & Split Dataset (`70 / 15 / 15`):**
-     * Memindai folder dataset mentah (`data/raw/{defect,peaberry,premium}`), mengecek citra rusak/kosong, dan memastikan jumlah sampel per kelas seimbang.
-     * Melakukan pembagian data secara *stratified* (**70% train, 15% validation, 15% test**) dengan `RANDOM_STATE = 42`, lalu menyimpannya ke `data/processed/split.csv`.
-     * Menyiapkan beberapa foto sampel uji (single-bean dan *tray* gabungan multi-bean) di `ml/artifacts/samples/` untuk demo dan pengujian integrasi.
+     * Memindai folder dataset mentah di Drive (`data/raw/{defect,peaberry,premium}`), mengecek citra rusak/kosong, dan memastikan keseimbangan sampel.
+     * Membagi data secara *stratified* (**70% train, 15% validation, 15% test**) dengan `RANDOM_STATE = 42`, lalu menyimpannya ke `outputs/split.csv` di Drive.
+     * Menyiapkan 4–6 foto sampel uji (single-bean dan *tray* gabungan multi-bean) di `outputs/samples/` untuk demo Colab & Website.
   2. **Segmentasi Single-Bean (`segment_single_bean`):**
-     * *Resize + white padding* ke ukuran seragam **`500×500`** sambil menjaga rasio aspek biji (mencegah distorsi bentuk saat ekstraksi *circularity* dan *eccentricity*).
-     * Konversi ruang warna `BGR -> CIE L*a*b*` untuk memaksimalkan pemisahan objek biji dari latar putih.
-     * Jalankan **K-means Clustering (`K=2`)** pada ruang L\*a\*b\* dan pastikan klaster objek biji tidak tertukar dengan background.
-     * Bersihkan mask memakai operasi morfologi: **Closing** (menutup celah dalam biji), **Opening** (menghilangkan bintik noise luar), mempertahankan komponen terbesar, dan **Dilasi** ringan (memulihkan tepi biji yang sempat tergerus saat clustering).
+     * *Resize + white padding* ke **`500×500`** sambil menjaga rasio aspek biji (mencegah distorsi bentuk saat ekstraksi *circularity* dan *eccentricity*).
+     * Konversi ruang warna `BGR -> CIE L*a*b*`, jalankan **K-means Clustering (`K=2`)**, dan pastikan klaster objek biji tidak tertukar dengan latar belakang putih.
+     * Bersihkan mask dengan morfologi: **Closing**, **Opening**, pertahankan komponen terbesar (*largest connected component*), dan **Dilasi** ringan.
   3. **Segmentasi Multi-Bean / Batch (`segment_multi_beans`):**
-     * Membangun segmentasi banyak biji dalam satu frame menggunakan mask K-means + **Distance Transform** + pencarian titik puncak lokal (*peak markers*) + algoritma **Watershed** untuk memisahkan biji yang saling bersentuhan.
-     * Mengembalikan daftar setiap biji lengkap dengan `bean_index`, `bbox` (`[x, y, w, h]`), `roi_bgr` (`500×500`), `mask` (`500×500`), serta visualisasi tahap (`lab_vis_bgr`, `mask_full_bgr`).
+     * Memisahkan banyak biji dalam satu foto memakai mask K-means + **Distance Transform** + pencarian *peak markers* + **Watershed**.
+     * Mengembalikan daftar setiap biji lengkap dengan `bean_index`, `bbox` (`[x, y, w, h]`), `roi_bgr` (`500×500`), `mask` (`500×500`), serta visualisasi `lab_vis_bgr` dan `mask_full_bgr`.
 * **Output serah terima:**
-  * `data/processed/split.csv` berisi kolom `filepath`, `class_name`, `split`.
-  * Fungsi `segment_single_bean(image_bgr)` (prioritas selesai lebih awal) dan `segment_multi_beans(image_bgr)`.
+  * `outputs/split.csv` dan `outputs/samples/` di Google Drive bersama.
+  * Modul `ml/cv/segmentation.py` ter-merge ke Git (`segment_single_bean` diprioritaskan selesai lebih awal sebelum tuning `segment_multi_beans`).
 
 ---
 
@@ -60,152 +74,126 @@ Dataset USK-Coffee (3 Kelas)
 **Tujuan utama:** Menerjemahkan setiap citra `ROI` dan `mask` menjadi vektor numerik berisi **49 ciri visual** (warna, tekstur, dan bentuk geometri), membangun tabel fitur lengkap `features.csv`, serta memvalidasi kesiapan fitur sebelum tahap pemodelan.
 
 * **File eksklusif yang dipegang (branch `feat/features`):**
-  * `ml/cv/features.py` — fungsi ekstraksi 49 fitur warna, GLCM tekstur, dan bentuk
-  * `ml/scripts/build_features.py` — pembangkit batch `data/processed/features.csv` + validasi fitur
-  * *(Opsional, jika membuat unit test mandiri)*: buat file baru `tests/test_features.py` (jangan mengedit file test integrasi milik Track 3).
+  * `ml/notebooks/02_jia_features_and_pca.ipynb` — notebook Colab Track 2 (diisi langsung pada cell `# TODO` + visualisasi presentasi)
+  * `ml/cv/features.py` — fungsi `extract_features()` final agar bisa di-import Track 3 & Backend
+  * `ml/scripts/build_features.py` — *(opsional untuk CLI lokal)* pembangkit batch `features.csv`
 * **Ruang lingkup teknis:**
   1. **Ekstraksi 18 Fitur Warna (`RGB`, `HSV`, `CIE L*a*b*`):**
      * Konversi `roi_bgr` ke ruang warna RGB, HSV, dan CIE L\*a\*b\*.
-     * Menghitung **Mean** dan **Standard Deviation** untuk ketiga kanal di setiap ruang warna, **khusus pada area piksel `mask > 0`** (`3 ruang × 3 kanal × 2 statistik = 18 fitur`).
+     * Menghitung **Mean** dan **Standard Deviation** untuk ketiga kanal di setiap ruang warna, **khusus pada piksel `mask > 0`** (`3 ruang × 3 kanal × 2 statistik = 18 fitur`).
   2. **Ekstraksi 26 Fitur Tekstur (`24 GLCM + 2 Grayscale Stats`):**
      * Mengonversi `roi_bgr` ke Grayscale dan melakukan **crop ketat** pada bounding box mask biji agar area *padding* latar putih tidak mendominasi pasangan piksel GLCM.
-     * Menghitung matriks *Gray-Level Co-occurrence Matrix* (**GLCM**) dengan jarak `d = 1` pada 4 sudut (**`0°, 45°, 90°, 135°`**) untuk 6 properti: `contrast`, `dissimilarity`, `homogeneity`, `energy`, `correlation`, `ASM` (`6 × 4 = 24 fitur`).
+     * Menghitung matriks **GLCM** dengan jarak `d = 1` pada 4 sudut (**`0°, 45°, 90°, 135°`**) untuk 6 properti: `contrast`, `dissimilarity`, `homogeneity`, `energy`, `correlation`, `ASM` (`6 × 4 = 24 fitur`).
      * Menghitung `gray_mean` dan `gray_std` di area `mask > 0` (`2 fitur`).
   3. **Ekstraksi 5 Fitur Bentuk / Morfologi:**
-     * Mengambil kontur eksternal terbesar pada `mask` dan menghitung `area`, `perimeter`, `circularity` ($4\pi \cdot \text{Area} / \text{Perimeter}^2$), `eccentricity` (dari `cv2.fitEllipse`), dan `solidity` (rasio luas terhadap *convex hull*).
-  4. **Ekstraksi Massal (`build_features.py`) & Eksplorasi Fitur:**
-     * Menjalankan `segment_single_bean()` (Track 1) pada seluruh data di `split.csv` (disarankan memakai `ProcessPoolExecutor` agar cepat) hingga menghasilkan **`data/processed/features.csv`**.
-     * Memastikan nol nilai `NaN`/`Inf`, mengecek distribusi tiap kelompok fitur antar kelas (`Defect`, `Peaberry`, `Premium`), serta menganalisis skala fitur (`StandardScaler`) dan reduksi **PCA (`n_components=0.95`)**.
+     * Mengambil kontur eksternal terbesar pada `mask` dan menghitung `area`, `perimeter`, `circularity` ($4\pi \cdot \text{Area} / \text{Perimeter}^2$), `eccentricity` (via `cv2.fitEllipse`), dan `solidity` (rasio luas terhadap *convex hull*).
+  4. **Ekstraksi Massal & Analisis Fitur + PCA:**
+     * Memanggil `segment_single_bean()` (dari `ml/cv/segmentation.py`) dan `extract_features()` ke seluruh baris `split.csv` di Colab → ekspor **`outputs/features.csv`** ke Drive.
+     * Memastikan nol nilai `NaN`/`Inf`, memvisualisasikan sebaran fitur antar kelas (`Defect`, `Peaberry`, `Premium`), memverifikasi kebutuhan `StandardScaler`, dan menganalisis reduksi **PCA (`n_components=0.95`)**.
 * **Output serah terima:**
-  * Fungsi `extract_features(roi_bgr, mask)` yang mengembalikan tepat 49 key sesuai `FEATURE_NAMES` di `ml/config.py`.
-  * File `data/processed/features.csv` lengkap beserta ringkasan inspeksi kualitas fitur.
+  * Notebook `02_jia_features_and_pca.ipynb` + fungsi `extract_features` tersimpan rapi di `ml/cv/features.py`.
+  * File `outputs/features.csv` lengkap di Google Drive bersama.
 
 ---
 
-### Track 3 — Training Model Klasik, Evaluasi & Inference Wrapper (`Alpret`)
+### Track 3 — Training Model Klasik, Evaluasi & Export ke Backend (`Alpret`)
 
-**Tujuan utama:** Menguji algoritma Machine Learning konvensional dari referensi jurnal secara adil, menyusun laporan evaluasi ke `benchmark_report.json`, serta menyatukan Track 1 + Track 2 + model pemenang menjadi antarmuka `CoffeeBeanClassifier` siap pakai untuk backend Website.
+**Tujuan utama:** Menguji 4 algoritma Machine Learning konvensional secara adil tanpa *data leakage*, menyusun laporan evaluasi & grafik presentasi, mengekspor artefak model siap pakai untuk backend website, serta menghubungkan wrapper `CoffeeBeanClassifier`.
 
 * **File eksklusif yang dipegang (branch `feat/training-eval`):**
-  * `ml/train.py` — training 4 model, PCA, Uji Ablasi, MDI Importance, dan export artefak
+  * `ml/notebooks/03_alpret_train_eval_export.ipynb` — notebook Colab Track 3 (diisi langsung pada cell `# TODO` + visualisasi & export)
   * `ml/inference.py` — wrapper `CoffeeBeanClassifier.predict()` terpadu
-  * `tests/test_ml_pipeline.py` — pengujian kontrak & *integration smoke test* gabungan akhir
+  * `ml/train.py` — *(opsional untuk CLI lokal)*
+  * `tests/test_ml_pipeline.py` — pengujian integrasi akhir
 * **Ruang lingkup teknis:**
   1. **Benchmark 4 Model Klasik × 2 Skenario (`All Features` vs `PCA`):**
-     * Menggunakan 4 model non-neural-network gabungan referensi tiga jurnal: **SVM (kernel RBF)**, **Random Forest**, **KNN**, dan **LDA** — dijalankan otomatis dalam satu loop di atas `train` split dari `features.csv`.
-     * Untuk tiap model, jalankan **`GridSearchCV` + `5-fold StratifiedKFold`** pada dua pipeline:
+     * Menggunakan 4 model non-neural-network: **SVM (kernel RBF)**, **Random Forest**, **KNN**, dan **LDA** — dijalankan dengan **`GridSearchCV` + `5-fold StratifiedKFold`** pada `train` split dari `features.csv`.
+     * Dua pipeline wajib:
        * `StandardScaler -> Classifier` (`49` fitur penuh)
        * `StandardScaler -> PCA(0.95) -> Classifier` (fitur tereduksi)
-     * *(Pencegahan data leakage: `StandardScaler` dan `PCA` wajib berada di dalam `sklearn.pipeline.Pipeline` agar hanya mempelajari statistik data `train`, bukan `val`/`test`.)*
+     * *(Pencegahan data leakage: `StandardScaler` dan `PCA` wajib berada di dalam `sklearn.pipeline.Pipeline`.)*
   2. **Seleksi Model, Uji Ablasi & MDI Feature Importance:**
      * Memilih **1 Model Pemenang** berdasarkan skor terbaik di **`val` set** (bukan `test` set).
-     * Mengevaluasi seluruh 8 kandidat model pada **`test` set** untuk mencatat `Test Accuracy`, `Macro-Precision`, `Macro-Recall`, `Macro-F1`, `ROC-AUC`, `best_params`, dan `Confusion Matrix 3×3`.
+     * Mengevaluasi seluruh 8 kandidat model pada **`test` set** (`Test Accuracy`, `Macro-Precision`, `Macro-Recall`, `Macro-F1`, `ROC-AUC`, `best_params`, `Confusion Matrix 3×3`, dan `per_class` metrics).
      * Menjalankan **Uji Ablasi** (*Color Only [18]* vs *Texture Only [26]* vs *Shape Only [5]* vs *All Combined [49]*) dan mengekstrak **MDI Feature Importance** dari Random Forest (`All Features`).
   3. **Export Artefak & Inference Wrapper (`CoffeeBeanClassifier`):**
-     * Menyimpan model pemenang (`model + scaler + pca opsional + metadata`) ke **`ml/artifacts/model_bundle.joblib`** dan laporan lengkap ke **`ml/artifacts/benchmark_report.json`**.
-     * Mengimplementasikan `CoffeeBeanClassifier.predict(image_bgr, mode="auto"|"single"|"batch")` yang menggabungkan `Track 1 -> Track 2 -> model` beserta gambar overlay bbox berwarna per kelas.
+     * Mengekspor artefak ke Drive (`outputs/artifacts/`) lalu menyalinnya ke `ml/artifacts/` di repo:
+       * **`model_bundle.joblib`** (`model`, `scaler`, `pca`, `feature_names`, `class_names`, `model_name`, `uses_pca`, `is_mock: False`, `created_at`)
+       * **`benchmark_report.json`** (sesuai skema `BenchmarkReport` di `frontend/src/lib/types.ts`, dengan `winner.name` berformat `"{model} + {variant}"`)
+       * *(Opsional)* `model_contract.json` berisi checksum & versi library Colab agar mudah dicek saat dijalankan di backend lokal.
+     * Mengimplementasikan `CoffeeBeanClassifier.predict(image_bgr, mode="auto"|"single"|"batch")` pada `ml/inference.py` yang menggabungkan `Track 1 -> Track 2 -> model_bundle`.
 * **Output serah terima ke Website:**
-  * `ml/artifacts/model_bundle.joblib`, `ml/artifacts/benchmark_report.json`, serta `CoffeeBeanClassifier` yang lolos test mode `single` dan `batch`.
+  * Artefak lengkap di `ml/artifacts/` (`model_bundle.joblib`, `benchmark_report.json`) serta `ml/inference.py` yang lolos `pytest tests/test_contracts.py` dan `pytest tests/test_ml_pipeline.py`.
 
 ---
 
 ## 2. Mengapa Perbandingan 4 Model Dijadikan Satu Track?
 
 Keempat algoritma (**SVM RBF, Random Forest, KNN, LDA**) tidak dibagi per orang karena:
-* Di `scikit-learn`, keempatnya memakai struktur pipeline yang identik—perbedaannya hanya pada daftar estimator dan kamus `param_grid` di dalam satu loop training otomatis.
-* Bobot pemrosesan citra PCVK berpusat pada segmentasi objek (Track 1) dan perancangan 49 fitur domain-spesifik (Track 2), sehingga membagi ketiga tahap berdasarkan aliran data menjaga beban kerja tim lebih merata.
+* Di `scikit-learn`, keempatnya berbagi struktur `Pipeline` dan `GridSearchCV` yang identik—perbedaannya hanya pada estimator dan kamus `param_grid`.
+* Bobot pengolahan citra PCVK berpusat pada segmentasi objek (Track 1) dan perancangan 49 fitur domain-spesifik (Track 2), sehingga membagi ketiga tahap berdasarkan aliran data membuat beban kerja tim lebih seimbang.
 
 ---
 
 ## 3. Kontrak Bersama (`ml/config.py`)
 
-Sebelum mulai ngoding di branch masing-masing, seluruh anggota menyepakati konstanta di `ml/config.py` pada `main` (perubahan selanjutnya wajib disepakati bersama):
+Konstanta di `ml/config.py` disepakati bersama sebagai patokan baku di `main`:
 
 | Item Kontrak | Ketentuan Terkunci | Dampak Jika Berbeda |
 |---|---|---|
 | **Nama & Urutan Kelas (`CLASS_NAMES`)** | `["Defect", "Peaberry", "Premium"]` | Indeks Confusion Matrix & probabilitas antar model/UI tertukar |
-| **Seed Acak (`RANDOM_STATE`)** | `42` | Hasil split dan eksperimen tidak deterministik antar laptop |
+| **Seed Acak (`RANDOM_STATE`)** | `42` | Hasil split dan eksperimen tidak deterministik |
 | **Format ROI & Mask (Track 1 → 2)** | `roi_bgr`: `(500, 500, 3) uint8` BGR<br>`mask`: `(500, 500) uint8` nilai `{0, 255}`<br>`bbox`: `[x, y, w, h]` integer piksel | Error dimensi array atau ekstraksi fitur membaca area background |
 | **Daftar 49 Fitur (`FEATURE_NAMES`)** | **Warna (18):** `rgb_{r,g,b}_{mean,std}`, `hsv_{h,s,v}_{mean,std}`, `lab_{l,a,b}_{mean,std}`<br>**Tekstur (26):** `{contrast,dissimilarity,homogeneity,energy,correlation,ASM}_deg{0,45,90,135}`, `gray_mean`, `gray_std`<br>**Bentuk (5):** `area`, `perimeter`, `circularity`, `eccentricity`, `solidity` | Urutan kolom training tidak cocok dengan fitur saat inferensi |
-| **Environment Python** | Versi `scikit-learn`, `numpy`, `opencv-python`, `scikit-image`, `joblib` wajib seragam | File `.joblib` gagal diload di laptop anggota lain |
+| **Environment & Versi Library** | Samakan/catat versi `scikit-learn`, `numpy`, `scipy`, `joblib` antara Colab dan laptop backend | `model_bundle.joblib` gagal dibuka di mesin lain |
 
 ---
 
 ## 4. Jadwal Kerja 7 Hari (Estafet Bertahap)
 
-Dengan waktu 1 minggu dan dataset USK-Coffee yang sudah tersedia, gunakan skema **estafet bertahap tanpa kode sementara**:
-
 ```text
 Hari 1–2 | Setup Bersama & Prioritas Awal Single-Bean
-  ├── Semua Anggota    : Rapat 15 menit finalisasi kontrak `ml/config.py` + signature fungsi
-  │                      di `main`, samakan `.venv` Python, & download dataset ke `data/raw/`.
-  ├── Savero (Track 1) : Selesaikan `ml/scripts/prepare_split.py` (`split.csv` + sampel uji) dan
-  │                      `segment_single_bean()` lebih dulu (tanpa menunggu Watershed selesai).
-  └── Jia & Alpret     : Pelajari kontrak input/output tiap stub, rapikan `.venv`, dan susun
-                         kerangka kode modul masing-masing (`features.py` & `train.py`).
+  ├── Semua Anggota    : Finalisasi kontrak, setup Google Drive bersama (`PCVK_CoffeeBean`),
+  │                      clone repo di VSCode masing-masing, & checkout branch track.
+  ├── Savero (Track 1) : Jalankan Colab 01 -> upload dataset ke Drive, hasilkan `split.csv`
+  │                      + sampel uji + selesaikan `segment_single_bean()` ke `main`.
+  └── Jia & Alpret     : Pahami placeholder notebook `02` & `03`, `AGENTS.md`, dan `ml/config.py`.
 
 Hari 3–4 | Estafet #1 — Kerja Paralel di Atas Data Asli
-  ├── Savero (Track 1) : Merge `prepare_split.py` + `segment_single_bean()` ke `main`, lalu lanjut
-  │                      mengerjakan dan me-tuning `segment_multi_beans()` (Watershed) di belakang.
-  └── Jia (Track 2)    : Ambil `split.csv` & `segment_single_bean()` final -> implementasikan 49 fitur
-                         (`features.py`), jalankan `build_features.py` hingga menghasilkan
-                         `data/processed/features.csv` asli, serta cek distribusi & PCA.
+  ├── Savero (Track 1) : Lanjut kerjakan & tuning `segment_multi_beans()` (Watershed) di
+  │                      Colab 01 + mulai bangun `backend/` FastAPI.
+  └── Jia (Track 2)    : Buka Colab 02 -> lengkapi cell `# TODO` 49 fitur, simpan fungsi
+                         final ke `ml/cv/features.py`, & ekspor `features.csv` ke Drive.
 
-Hari 5 | Estafet #2 — Training & Evaluasi 4 Model Klasik
-  └── Alpret (Track 3) : Ambil `features.py` & `features.csv` penuh -> jalankan `ml/train.py` untuk
-                         menghasilkan `ml/artifacts/model_bundle.joblib` & `benchmark_report.json`.
+Hari 5 | Estafet #2 — Training, Evaluasi & Export Model
+  └── Alpret (Track 3) : Buka Colab 03 -> baca `features.csv` dari Drive, lengkapi cell
+                         `# TODO` 4 model + Ablasi + MDI, ekspor `model_bundle.joblib` &
+                         `benchmark_report.json` ke Drive.
 
 Hari 6 | Integrasi Penuh & Sambung ke Website
-  ├── Integrasi ML     : Savero merge `segment_multi_beans()`, lalu Alpret sambungkan Track 1 +
-  │                      Track 2 + `model_bundle` di `ml/inference.py` (`CoffeeBeanClassifier`)
-  │                      dan jalankan `pytest` pada `tests/test_ml_pipeline.py`.
-  └── Integrasi Web    : Artefak model & `ml/inference.py` dipasang ke backend FastAPI + Svelte.
+  ├── Integrasi ML     : Savero merge `segment_multi_beans()`, Alpret lengkapi `ml/inference.py`
+  │                      dan jalankan `pytest tests/test_contracts.py tests/test_ml_pipeline.py`.
+  └── Integrasi Web    : Artefak dari Drive disalin ke `ml/artifacts/` untuk dipakai FastAPI + Svelte.
 
 Hari 7 | Buffer Wajib & Finalisasi Presentasi
-  └── Pengujian end-to-end (upload foto single & multi-bean di Web), perapihan edge case,
-      screenshot hasil visual & benchmark untuk laporan akhir, dan persiapan presentasi.
+  └── Pengujian end-to-end (upload single & multi-bean di Web), simpan seluruh output visual di
+      3 file `.ipynb` Colab (`01`, `02`, `03`), dan siapkan slide presentasi.
 ```
 
 ---
 
-## 5. Sumber Dataset & Setup Cepat
+## 5. Cara Kerja Harian: Develop di VSCode → Run & Presentasi di Colab
 
-1. **Unduh Dataset USK-Coffee (Google Drive):**
-   * Link folder utama: `https://drive.google.com/drive/folders/1svKDvDBaE31cHDTU0ESgfsgzVvgb7oPy`
-   * Di dalamnya terdapat pembagian `train`, `val`, `test`. **Ambil hanya 3 kelas yang dipakai (`defect`, `peaberry`, `premium`)** — **jangan sertakan `longberry`** — lalu gabung ke:
-     ```text
-     data/raw/
-     ├── defect/
-     ├── peaberry/
-     └── premium/
-     ```
-2. **Setup Virtual Environment (`.venv`) yang Seragam:**
-   ```powershell
-   python -m venv .venv
-   .venv\Scripts\Activate.ps1
-   python -m pip install --upgrade pip
-   pip install -e ".[dev]"
-   ```
-   *(Disarankan menyimpan `pip freeze > requirements.txt` di `main` pada Hari 1 agar versi `scikit-learn`, `scikit-image`, dan `opencv-python` identik di semua laptop.)*
-
----
-
-## 6. Kepemilikan File, Aturan Git & Penggunaan Notebook / Colab
-
-### A. Peta Kepemilikan File (Ketiga Anggota Kerja di File Berbeda)
-
-| Pihak | Branch Git | File Kode yang Diedit (Eksklusif) | Status Sentuhan Tim Lain |
-|---|---|---|---|
-| **Savero (Track 1)** | `feat/segmentation` | `ml/scripts/prepare_split.py`, `ml/cv/segmentation.py`, *(opsional)* `tests/test_segmentation.py` | Hanya di-`import` oleh Track 2 & Track 3 |
-| **Jia (Track 2)** | `feat/features` | `ml/cv/features.py`, `ml/scripts/build_features.py`, *(opsional)* `tests/test_features.py` | Hanya di-`import` oleh Track 3 |
-| **Alpret (Track 3)** | `feat/training-eval` | `ml/train.py`, `ml/inference.py`, `tests/test_ml_pipeline.py` | Dipanggil oleh Backend Web |
-| **Kontrak Bersama** | `main` (dikunci Hari 1) | `ml/config.py` | **Read-only** (*hanya dibaca*; perubahan wajib sepakat bersama) |
-
-### B. Aturan Penggunaan Jupyter Notebook / Google Colab
-* **Khusus untuk eksplorasi saja:** Jika ingin mencoba parameter segmentasi/Watershed, melihat visual mask, mengecek histogram fitur, atau mengetes model di **Jupyter Notebook (`.ipynb`) / Google Colab**, silakan digunakan **sebatas tahap eksplorasi dan eksperimen awal**.
-* **Hasil akhir wajib masuk ke modul Python (`.py`) sesuai kontrak track:** Pipeline utama proyek dan integrasi Backend Website hanya mengimpor file `.py` (`ml/cv/`, `ml/scripts/`, `ml/train.py`, `ml/inference.py`), **bukan `.ipynb`**. Begitu parameter/rumus dirasa cocok saat eksplorasi, pindahkan kodenya ke file `.py` masing-masing dan jangan menumpuk file `.ipynb` di dalam folder `ml/`.
-
-### C. Aturan Git & Artefak
-* `data/raw/*`, `data/processed/*`, `ml/artifacts/*.joblib`, dan `ml/artifacts/samples/*` sudah di-ignore oleh `.gitignore`.
-* Dataset mentah (`data/raw/`) dan artefak `.joblib` (jika berukuran besar) dibagikan melalui Google Drive tim; untuk `ml/artifacts/benchmark_report.json` yang ringan dapat ikut di-commit atau disinkronkan bersama tim.
-* Setelah Track 1, 2, dan 3 digabung ke `main`, **Alpret (Track 3)** menjalankan `pytest tests/test_ml_pipeline.py` untuk memastikan alur single & batch berjalan tanpa error sebelum disambungkan ke website.
+1. **Dataset & Output Estafet di Google Drive (Tidak Perlu Simpan Raw Dataset di Lokal):**
+   * Dataset mentah (`data/raw/`) cukup di-upload **satu kali** ke folder Google Drive bersama (`MyDrive/PCVK_CoffeeBean/data/raw/`).
+   * Jia dan Alpret cukup me-mount Drive tersebut di Google Colab; di laptop lokal cukup menyinkronkan repo kode lewat Git dan mengetes kontrak dengan `pytest`.
+2. **Alur Kerja Setiap Track:**
+   * Buka repo `coffee-bean-cv` di **VSCode** (`AGENTS.md` di root membantu menjaga keselarasan kontrak di editor).
+   * Buka notebook track masing-masing di `ml/notebooks/` dan lengkapi cell **`# TODO:`** sesuai tugas track.
+   * Simpan fungsi final ke modul `.py` masing-masing (`ml/cv/segmentation.py`, `ml/cv/features.py`, `ml/inference.py`) lalu `git commit` & `git push` ke branch track (`feat/segmentation`, `feat/features`, atau `feat/training-eval`).
+   * Buka notebook yang sama di **Google Colab (browser)**, jalankan cell setup untuk mount Drive & menarik branch GitHub terbaru, lalu jalankan seluruh cell hingga output visual & file Drive terbentuk.
+   * Simpan notebook `.ipynb` beserta output grafik/visualnya kembali ke Git agar siap dipresentasikan ke dosen.
+3. **Aturan Git & Artefak:**
+   * `data/raw/*`, `data/processed/*`, `ml/artifacts/*.joblib`, dan `ml/artifacts/samples/*` sudah masuk `.gitignore`.
+   * File JSON ringan (`ml/artifacts/benchmark_report.json`) dapat di-commit ke Git, sedangkan `model_bundle.joblib` dan foto sampel dibagikan melalui folder Drive `outputs/artifacts/` & `outputs/samples/` (lalu disalin ke `ml/artifacts/` di mesin backend).
+   * Sebelum PR ke `main`, jalankan `pytest tests/test_contracts.py -v` untuk memastikan kontrak tetap konsisten.
