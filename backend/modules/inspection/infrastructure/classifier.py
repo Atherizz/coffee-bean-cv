@@ -17,9 +17,10 @@ from ...inspection.domain.entities import (
     BeanPrediction,
     FeatureGroups,
     InspectionOutcome,
+    ShapeDescriptors,
 )
-from ...inspection.domain.errors import ModelInferenceFailed
-from .imaging import describe_shape, mask_to_bgr
+from ...inspection.domain.errors import ModelInferenceFailed, NoBeanDetected
+from .imaging import mask_to_bgr
 
 
 @dataclass(frozen=True)
@@ -87,7 +88,11 @@ class ProvisionalClassifier:
     def predict(self, image_bgr: np.ndarray, mode: str) -> tuple[InspectionOutcome, StageImages]:
         from ml.cv.segmentation import segment_single_bean
 
-        single = segment_single_bean(image_bgr)
+        try:
+            single = segment_single_bean(image_bgr)
+        except Exception as exc:  # OpenCV/K-means failure is not the caller's fault
+            raise ModelInferenceFailed(f"{type(exc).__name__}: {exc}") from exc
+
         beans = [_predict_single(single)]
         stage_images = StageImages(
             original_bgr=single["roi_bgr"],
@@ -99,8 +104,33 @@ class ProvisionalClassifier:
 
 
 def _predict_single(segment: dict) -> BeanPrediction:
-    """Classify one segmented bean with the provisional rules."""
-    shape = describe_shape(segment["mask"])
+    """Extract the 49 features and classify one segmented bean.
+
+    Features come from `ml.cv.features.extract_features`, the same function that
+    built `features.csv`, so the UI shows exactly the numbers a model would see.
+    """
+    from ml.cv.features import extract_features, group_features
+
+    mask = segment["mask"]
+    if int(np.count_nonzero(mask)) == 0:
+        # A blank or off-target photo still yields a mask, just an empty one. Without
+        # this guard the shape features are all zero and the bean is reported as a
+        # confident prediction, which is worse than an explicit error.
+        raise NoBeanDetected()
+
+    try:
+        flat = extract_features(segment["roi_bgr"], mask)
+    except Exception as exc:  # ValueError from the feature contract
+        raise ModelInferenceFailed(f"{type(exc).__name__}: {exc}") from exc
+
+    grouped = group_features(flat)
+    shape = ShapeDescriptors(
+        area=grouped["shape"]["area"],
+        perimeter=grouped["shape"]["perimeter"],
+        circularity=grouped["shape"]["circularity"],
+        eccentricity=grouped["shape"]["eccentricity"],
+        solidity=grouped["shape"]["solidity"],
+    )
     predicted, confidence, probabilities = rules.classify_shape(shape)
     return BeanPrediction(
         bean_index=int(segment.get("bean_index", 1)),
@@ -109,15 +139,9 @@ def _predict_single(segment: dict) -> BeanPrediction:
         confidence=confidence,
         probabilities=probabilities,
         features=FeatureGroups(
-            color={},
-            texture={},
-            shape={
-                "area": shape.area,
-                "perimeter": shape.perimeter,
-                "circularity": shape.circularity,
-                "eccentricity": shape.eccentricity,
-                "solidity": shape.solidity,
-            },
+            color=grouped["color"],
+            texture=grouped["texture"],
+            shape=grouped["shape"],
         ),
     )
 
