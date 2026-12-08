@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import cv2
 import numpy as np
 import pandas as pd
+from PIL import Image
 from sklearn.model_selection import train_test_split
 
 from ml.config import (
@@ -23,10 +26,24 @@ from ml.config import (
 _IMAGE_EXTS: set[str] = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 
+def _is_valid_image(img_path: Path) -> bool:
+    """Quickly verify an image file is non-empty and has a valid readable image header."""
+    try:
+        if img_path.stat().st_size == 0:
+            return False
+        with Image.open(img_path) as img:
+            img.verify()
+        return True
+    except Exception:
+        return False
+
+
 def scan_raw_dataset(
     raw_dir: Path = DATA_RAW_DIR,
     max_per_class: int | None = None,
     seed: int = RANDOM_STATE,
+    verify_images: bool = True,
+    workers: int = 12,
 ) -> pd.DataFrame:
     """Scan class folders under `raw_dir`, validate readable images, and return a curated table."""
     raw_path = Path(raw_dir)
@@ -44,24 +61,58 @@ def scan_raw_dataset(
         if canonical is None:
             continue
 
-        class_rows: list[dict[str, str]] = []
-        for img_path in sorted(sub.rglob("*")):
-            if not img_path.is_file() or img_path.name.startswith("."):
-                continue
-            if img_path.suffix.lower() not in _IMAGE_EXTS:
-                continue
+        candidates: list[Path] = []
+        for root_str, _, filenames in os.walk(sub):
+            root_p = Path(root_str)
+            for fname in sorted(filenames):
+                if fname.startswith("."):
+                    continue
+                if Path(fname).suffix.lower() not in _IMAGE_EXTS:
+                    continue
+                candidates.append(root_p / fname)
 
-            img = cv2.imread(str(img_path))
-            if img is None or img.size == 0:
-                corrupted.append(str(img_path))
-                continue
+        candidates.sort()
+        print(f"[{canonical}] Found {len(candidates)} candidate files...", flush=True)
 
-            class_rows.append(
-                {
-                    "filepath": img_path.relative_to(raw_path).as_posix(),
-                    "class_name": canonical,
-                }
-            )
+        if max_per_class is not None and len(candidates) > max_per_class and not verify_images:
+            rng = np.random.default_rng(seed)
+            indices = rng.choice(len(candidates), size=max_per_class, replace=False)
+            candidates = [candidates[int(i)] for i in sorted(indices)]
+
+        valid_paths: list[Path] = []
+        if not verify_images:
+            valid_paths = candidates
+        else:
+            total_c = len(candidates)
+            if total_c > 0:
+                results: dict[int, bool] = {}
+                with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+                    future_map = {
+                        pool.submit(_is_valid_image, p): idx for idx, p in enumerate(candidates)
+                    }
+                    done_count = 0
+                    for fut in as_completed(future_map):
+                        idx = future_map[fut]
+                        results[idx] = bool(fut.result())
+                        done_count += 1
+                        if done_count % 250 == 0 or done_count == total_c:
+                            print(
+                                f"  [{canonical}] Verified {done_count}/{total_c} files...",
+                                flush=True,
+                            )
+                for idx, p in enumerate(candidates):
+                    if results.get(idx, False):
+                        valid_paths.append(p)
+                    else:
+                        corrupted.append(str(p))
+
+        class_rows = [
+            {
+                "filepath": p.relative_to(raw_path).as_posix(),
+                "class_name": canonical,
+            }
+            for p in valid_paths
+        ]
 
         if max_per_class is not None and len(class_rows) > max_per_class:
             rng = np.random.default_rng(seed)
@@ -71,7 +122,7 @@ def scan_raw_dataset(
         rows.extend(class_rows)
 
     if corrupted:
-        print(f"[WARN] Skipped {len(corrupted)} unreadable image(s): {corrupted[:5]}")
+        print(f"[WARN] Skipped {len(corrupted)} unreadable image(s): {corrupted[:5]}", flush=True)
 
     if not rows:
         raise RuntimeError(
@@ -88,13 +139,21 @@ def build_stratified_split(
     val_ratio: float = 0.15,
     test_ratio: float = 0.15,
     seed: int = RANDOM_STATE,
+    verify_images: bool = True,
+    workers: int = 12,
 ) -> pd.DataFrame:
     """Create a 70/15/15 stratified train/val/test split DataFrame."""
     total_ratio = train_ratio + val_ratio + test_ratio
     if not np.isclose(total_ratio, 1.0, atol=1e-6):
         raise ValueError(f"Split ratios must sum to 1.0; got {total_ratio:.4f}")
 
-    df = scan_raw_dataset(raw_dir=raw_dir, max_per_class=max_per_class, seed=seed)
+    df = scan_raw_dataset(
+        raw_dir=raw_dir,
+        max_per_class=max_per_class,
+        seed=seed,
+        verify_images=verify_images,
+        workers=workers,
+    )
 
     n_total = len(df)
     n_val = int(round(n_total * val_ratio))
@@ -241,9 +300,20 @@ def main() -> None:
     )
     parser.add_argument("--samples-dir", type=Path, default=SAMPLES_DIR, help="Demo samples directory.")
     parser.add_argument("--max-per-class", type=int, default=None, help="Optional per-class cap.")
+    parser.add_argument(
+        "--skip-verify",
+        action="store_true",
+        help="Skip per-image header decode verification for faster scans on slow network mounts.",
+    )
+    parser.add_argument("--workers", type=int, default=12, help="Concurrent file verification threads.")
     args = parser.parse_args()
 
-    split_df = build_stratified_split(raw_dir=args.raw_dir, max_per_class=args.max_per_class)
+    split_df = build_stratified_split(
+        raw_dir=args.raw_dir,
+        max_per_class=args.max_per_class,
+        verify_images=not args.skip_verify,
+        workers=args.workers,
+    )
     args.output_csv.parent.mkdir(parents=True, exist_ok=True)
     split_df.to_csv(args.output_csv, index=False)
 
