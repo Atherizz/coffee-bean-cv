@@ -73,6 +73,16 @@ def test_segment_multi_beans_separates_touching_beans() -> None:
         assert int((bean["mask"] == 255).sum()) > 10_000
 
 
+def test_segment_multi_beans_does_not_oversplit_elongated_bean_with_glare() -> None:
+    canvas = np.full((600, 600, 3), (245, 245, 245), dtype=np.uint8)
+    # Single elongated pale-yellow bean with a bright interior glare spot
+    cv2.ellipse(canvas, (300, 300), (65, 115), -15, 0, 360, (105, 165, 200), -1)
+    cv2.circle(canvas, (315, 270), 8, (240, 240, 240), -1)
+
+    res = segment_multi_beans(canvas, min_area=800, bean_size=IMAGE_SIZE, max_dim=1000)
+    assert len(res["beans"]) == 1
+
+
 def test_prepare_split_and_demo_sample_export(tmp_path: Path) -> None:
     raw_dir = tmp_path / "raw"
     samples_dir = tmp_path / "samples"

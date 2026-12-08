@@ -139,13 +139,31 @@ def _keep_largest_component(mask: np.ndarray) -> np.ndarray:
     return np.where(labels == best_label, 255, 0).astype(np.uint8)
 
 
+def _fill_small_holes(mask: np.ndarray, max_hole_area: int) -> np.ndarray:
+    """Fill small interior background pinholes inside foreground masks without bridging inter-bean gaps."""
+    inv = cv2.bitwise_not(mask)
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(inv, connectivity=8)
+    filled = mask.copy()
+    h, w = mask.shape[:2]
+    for label_id in range(1, num_labels):
+        area = int(stats[label_id, cv2.CC_STAT_AREA])
+        x = int(stats[label_id, cv2.CC_STAT_LEFT])
+        y = int(stats[label_id, cv2.CC_STAT_TOP])
+        bw = int(stats[label_id, cv2.CC_STAT_WIDTH])
+        bh = int(stats[label_id, cv2.CC_STAT_HEIGHT])
+        touches_border = x == 0 or y == 0 or (x + bw) >= w or (y + bh) >= h
+        if not touches_border and area <= max_hole_area:
+            filled[labels == label_id] = 255
+    return filled
+
+
 def _find_watershed_seeds(
     fg_mask: np.ndarray,
     min_area: int,
 ) -> list[tuple[int, int]]:
     """Locate foreground bean peak coordinates `(row, col)` using Distance Transform."""
     dist = cv2.distanceTransform(fg_mask, cv2.DIST_L2, 5)
-    dist_smooth = cv2.GaussianBlur(dist, (5, 5), 0)
+    dist_smooth = cv2.GaussianBlur(dist, (9, 9), 0)
 
     num_cc, cc_labels, cc_stats, _ = cv2.connectedComponentsWithStats(fg_mask, connectivity=8)
     seeds: list[tuple[int, int]] = []
@@ -160,8 +178,9 @@ def _find_watershed_seeds(
         if comp_max <= 0.0:
             continue
 
-        min_dist = max(15, int(round(0.45 * comp_max)))
-        thresh_abs = max(4.0, 0.35 * comp_max)
+        # Enforce >1x bean radius peak spacing so elongated single beans are not split in two
+        min_dist = max(24, int(round(1.15 * comp_max)))
+        thresh_abs = max(5.0, 0.40 * comp_max)
         coords = peak_local_max(
             dist_smooth,
             min_distance=min_dist,
@@ -251,9 +270,11 @@ def segment_multi_beans(
         work_h, work_w = orig_h, orig_w
 
     raw_mask, lab_vis_bgr = _kmeans_lab_foreground(work_bgr)
-    morph_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    fg_mask = cv2.morphologyEx(raw_mask, cv2.MORPH_CLOSE, morph_k)
-    fg_mask = cv2.morphologyEx(fg_mask, cv2.MORPH_OPEN, morph_k)
+    close_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+    open_k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    fg_mask = cv2.morphologyEx(raw_mask, cv2.MORPH_CLOSE, close_k)
+    fg_mask = cv2.morphologyEx(fg_mask, cv2.MORPH_OPEN, open_k)
+    fg_mask = _fill_small_holes(fg_mask, max_hole_area=max(300, min_area // 2))
 
     # Remove tiny background specks below min_area // 4 before distance transform
     num_cc, cc_labels, cc_stats, _ = cv2.connectedComponentsWithStats(fg_mask, connectivity=8)
