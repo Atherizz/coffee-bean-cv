@@ -15,6 +15,7 @@
 
   let samples = $state<SampleItem[]>([]);
   let samplesLoading = $state(true);
+  let samplesFromPreview = $state(false);
   let selectedFile = $state<File | null>(null);
   let selectedFilePreview = $state<string | null>(null);
   let activeSampleId = $state<string | null>(null);
@@ -32,6 +33,7 @@
     try {
       const res = await fetchSamples();
       samples = res.items;
+      samplesFromPreview = res.source === 'local-preview';
     } finally {
       samplesLoading = false;
     }
@@ -255,6 +257,26 @@
       {/if}
     </div>
   </section>
+
+  <!-- Preview Lokal warning: the images and numbers below are generated in the
+       browser, not produced by the backend pipeline. -->
+  {#if result?.source === 'local-preview' || samplesFromPreview}
+    <div
+      role="status"
+      class="flex flex-wrap items-start gap-3 rounded-[8px] border border-peaberry/45 bg-peaberry-bg px-4 py-3 text-xs text-peaberry-ink"
+    >
+      <Icon name="alert-triangle" size={20} />
+      <div class="min-w-0">
+        <span class="font-semibold">Mode Preview Lokal — backend FastAPI tidak terhubung</span>
+        <p class="mt-0.5 opacity-90">
+          Gambar di bawah adalah <strong>ilustrasi SVG yang digambar browser</strong>, bukan
+          hasil segmentasi. Nilai fitur dan probabilitas juga simulasi. Jalankan
+          <code class="rounded bg-sheet px-1 py-0.5 font-mono">python -m uvicorn backend.main:app --port 8000</code>
+          lalu muat ulang halaman.
+        </p>
+      </div>
+    </div>
+  {/if}
 
   <!-- Error banner -->
   {#if errorMsg}
