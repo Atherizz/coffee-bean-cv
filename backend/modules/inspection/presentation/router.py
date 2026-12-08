@@ -35,7 +35,7 @@ router = APIRouter(tags=["inspection"])
     ),
 )
 def inspect_image(
-    mode: Annotated[str, Form(description="auto | single | batch")] = "auto",
+    mode: Annotated[str, Form(description="single")] = "single",
     sample_id: Annotated[str | None, Form(description="Bundled sample id")] = None,
     file: Annotated[UploadFile | None, File(description="JPG, PNG, BMP, or WebP")] = None,
     service: InspectionService = Depends(get_inspection_service),
@@ -77,17 +77,13 @@ def list_samples(
     summary="List stored inspections, newest first",
 )
 def list_history(
-    mode: Annotated[str | None, Query(description="single | batch")] = None,
     label: Annotated[str | None, Query(description="Dominant class filter")] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     service: InspectionService = Depends(get_inspection_service),
 ) -> list[HistorySummaryResponse]:
-    mode_filter = mode if mode in {"single", "batch"} else None
     label_filter = label if label in CLASS_NAMES else None
-    summaries = service.list_history(
-        mode=mode_filter, label=label_filter, limit=limit, offset=offset
-    )
+    summaries = service.list_history(label=label_filter, limit=limit, offset=offset)
     return [HistorySummaryResponse.from_summary(summary) for summary in summaries]
 
 

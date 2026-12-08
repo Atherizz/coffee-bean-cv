@@ -12,7 +12,7 @@ class InspectionDomainError(Exception):
 
 
 class InvalidInspectMode(InspectionDomainError):
-    """Raised when the requested mode is not one of auto/single/batch."""
+    """Raised when the requested mode is not `single`."""
 
     def __init__(self, mode: str, allowed: tuple[str, ...]) -> None:
         super().__init__(f"Mode '{mode}' tidak valid. Pilihan: {', '.join(sorted(allowed))}.")

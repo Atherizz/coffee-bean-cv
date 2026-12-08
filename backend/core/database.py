@@ -43,11 +43,14 @@ def init_db() -> None:
     conn = _connect(settings.db_path)
     try:
         conn.executescript(SCHEMA_SQL)
-        # Rows written before the `auto` mode was removed still say
-        # mode_requested='auto'. The mode that actually ran is in mode_used, so
-        # reuse it rather than leaving a value the response schema now rejects.
+        # Rows written while `auto` and `batch` modes still existed cannot satisfy
+        # the narrowed CHECK constraint, so collapse them onto the only mode left.
         conn.execute(
-            "UPDATE inspections SET mode_requested = mode_used WHERE mode_requested = 'auto'"
+            """
+            UPDATE inspections
+               SET mode_requested = 'single', mode_used = 'single'
+             WHERE mode_requested <> 'single' OR mode_used <> 'single'
+            """
         )
         conn.commit()
     finally:

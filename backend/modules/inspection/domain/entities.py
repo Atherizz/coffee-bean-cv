@@ -10,12 +10,12 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 BeanClass = Literal["Defect", "Peaberry", "Premium"]
-InspectMode = Literal["single", "batch"]
-UsedMode = Literal["single", "batch"]
+InspectMode = Literal["single"]
+UsedMode = Literal["single"]
 
 CLASS_NAMES: tuple[BeanClass, ...] = ("Defect", "Peaberry", "Premium")
 
-ALLOWED_INSPECT_MODES: tuple[str, ...] = ("single", "batch")
+ALLOWED_INSPECT_MODES: tuple[str, ...] = ("single",)
 ALLOWED_IMAGE_SUFFIXES: frozenset[str] = frozenset(
     {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 )
