@@ -1,4 +1,4 @@
-"""Automated contract verification tests across config, notebooks, CV modules, and exported artifacts.
+"""Automated contract checks across config, notebooks, CV modules, and exported artifacts.
 
 These tests enforce shared data schemas and invariants regardless of which tools or notebooks
 contributors use. Tests for not-yet-implemented modules skip cleanly until the corresponding
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-from pathlib import Path
 
 import pytest
 
@@ -140,7 +139,9 @@ def test_feature_extraction_contract_and_mask_isolation() -> None:
 
     feat_blue = extract_features(blue_bg_img, mask)
 
-    assert list(feat_white.keys()) == FEATURE_NAMES, "Feature keys or ordering mismatch FEATURE_NAMES"
+    assert list(feat_white.keys()) == FEATURE_NAMES, (
+        "Feature keys or ordering mismatch FEATURE_NAMES"
+    )
     vec = features_to_vector(feat_white)
     assert vec.shape == (1, 49)
     assert np.all(np.isfinite(vec)), "Extracted features contain NaN or Inf"

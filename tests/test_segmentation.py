@@ -6,7 +6,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import pytest
 
 from ml.config import CLASS_NAMES, IMAGE_SIZE
 from ml.cv.segmentation import resize_with_white_pad, segment_multi_beans, segment_single_bean

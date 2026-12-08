@@ -51,6 +51,10 @@ coffee-bean-cv/
 │   └── artifacts/          # Trained model bundle, benchmark report JSON, and demo samples
 ├── tests/                  # Automated unit and pipeline integration tests (pytest)
 ├── backend/                # FastAPI REST API, SQLite persistence, and image storage
+│   ├── api/                # Router aggregation and domain-error handlers
+│   ├── core/               # Settings, SQLite session, model availability probe
+│   ├── modules/            # inspection | benchmark | system, each layered
+│   └── storage/            # Generated PNG stage images per inspection (git-ignored)
 └── frontend/               # Vite + Svelte 5 inspection & benchmark web application
 ```
 
@@ -62,13 +66,15 @@ coffee-bean-cv/
 
 Create and activate a virtual environment from the repository root, then install the package with development dependencies:
 
-```powershell
+```bash
 python -m venv .venv
-.venv\Scripts\Activate.ps1
+source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
 ```
+
+This project is developed on macOS and Linux; the commands below use POSIX shell.
 
 ### 2. Dataset Placement
 
@@ -81,19 +87,78 @@ data/raw/
 └── premium/
 ```
 
-### 3. Frontend Web App
+### 3. ML Pipeline (offline, once per dataset change)
 
-```powershell
+```bash
+# 1. Curate the dataset, split 70/15/15, and export demo samples
+python -m ml.scripts.prepare_split
+
+# 2. Segment every image and extract the 49 features -> data/processed/features.csv
+python -m ml.scripts.build_features --workers 6
+
+# 3. Train the four classifiers -> ml/artifacts/model_bundle.joblib + benchmark_report.json
+python -m ml.train
+```
+
+`build_features` writes `features.csv` only when **every** image succeeds; a failing
+row is listed in `features_failed.csv` and the command exits non-zero, so the table
+can never silently lose rows. The output is deterministic: same images and same
+`segmentation.py` / `features.py` always produce byte-identical values.
+
+Refresh only the demo images shown by the web app (needs `split.csv`, not a rescan):
+
+```bash
+python -m ml.scripts.export_samples
+```
+
+### 4. Backend API
+
+```bash
+python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Interactive schema at `http://127.0.0.1:8000/docs`. The first boot creates
+`backend/coffee.db` and the `storage/` folders automatically.
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/health` | Whether a trained model is serving or the provisional path is active |
+| `GET /api/samples` | Demo images under `ml/artifacts/samples/` |
+| `POST /api/inspect` | Segment one bean and classify it; multipart `file` or `sample_id` |
+| `GET /api/benchmark` | Contents of `ml/artifacts/benchmark_report.json` |
+| `GET /api/history` | Stored inspections, newest first, optional `label` filter |
+| `GET /api/history/{id}` | One inspection with every per-bean result |
+| `DELETE /api/history/{id}` | Delete the row and its stored images |
+
+Settings are read from the environment with a `COFFEE_` prefix, e.g.
+`COFFEE_DB_PATH`, `COFFEE_STORAGE_DIR`, `COFFEE_SAMPLES_DIR`,
+`COFFEE_BENCHMARK_REPORT_PATH`, `COFFEE_MAX_UPLOAD_BYTES`.
+
+While Track 3 has not exported a model bundle the API still answers: `is_mock` is
+`true`, `/api/health` reports `model_loaded: false`, and `/api/benchmark` returns a
+placeholder report carrying a `note`. Every such response says so, so the UI shows
+its mock banner instead of presenting provisional numbers as measurements.
+
+### 5. Frontend Web App
+
+```bash
 cd frontend
 npm install        # or: bun install
-npm run dev        # start Vite dev server (http://localhost:5173)
+npm run dev        # http://localhost:5173, proxies /api, /storage, /samples to :8000
 ```
 
 Useful frontend checks:
 
-```powershell
+```bash
 npm run check      # run svelte-check & TypeScript diagnostics
 npm run build      # create production bundle in frontend/dist/
+```
+
+### 6. Checks
+
+```bash
+pytest -q                              # backend API, contracts, CV, feature table
+python -m ruff check backend tests     # E/F/I at line-length 100
 ```
 
 ---
