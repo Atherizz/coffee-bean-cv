@@ -20,12 +20,12 @@
 </script>
 
 <div class="flex flex-col gap-5">
-  <!-- Ringkasan Batch & Proporsi Mutu -->
-  <section aria-labelledby="batch-summary-heading" class="rounded-[8px] border border-border bg-sheet p-4">
+  <!-- Ringkasan Mutu & Proporsi Kelas -->
+  <section aria-labelledby="quality-summary-heading" class="rounded-[8px] border border-border bg-sheet p-4">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <div>
-        <h2 id="batch-summary-heading" class="text-base font-semibold text-ink">
-          Ringkasan Mutu Batch
+        <h2 id="quality-summary-heading" class="text-base font-semibold text-ink">
+          Ringkasan Mutu Biji
         </h2>
         <p class="text-xs text-muted">
           Mode <span class="font-medium text-ink">{result.mode_used}</span> ·
@@ -39,7 +39,7 @@
     </div>
 
     <!-- Stacked proportion bar -->
-    <div class="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-raised" aria-label="Proporsi kelas batch">
+    <div class="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-raised" aria-label="Proporsi kelas">
       {#each orderedClasses as cls (cls)}
         {@const pct = result.percentages[cls] ?? 0}
         {#if pct > 0}

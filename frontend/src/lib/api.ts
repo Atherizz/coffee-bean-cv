@@ -11,7 +11,6 @@ import type {
   BenchmarkReport,
   HealthResponse,
   HistorySummary,
-  InspectMode,
   InspectionResult,
   SampleItem,
 } from './types';
@@ -102,10 +101,9 @@ export async function fetchSamples(): Promise<{ items: SampleItem[]; source: 'ap
 export async function inspectCoffeeImage(params: {
   file?: File;
   sampleId?: string;
-  mode: InspectMode;
 }): Promise<InspectionResult> {
   if (preferredMode === 'local-preview') {
-    return runMockInspection(params);
+    return runMockInspection({ ...params, mode: 'single' });
   }
 
   const formData = new FormData();
@@ -115,7 +113,7 @@ export async function inspectCoffeeImage(params: {
   if (params.sampleId) {
     formData.append('sample_id', params.sampleId);
   }
-  formData.append('mode', params.mode);
+  formData.append('mode', 'single');
 
   try {
     const raw = await fetchJsonWithTimeout<Record<string, unknown>>(
@@ -131,7 +129,7 @@ export async function inspectCoffeeImage(params: {
     if (message.startsWith('HTTP 4')) {
       throw err;
     }
-    return runMockInspection(params);
+    return runMockInspection({ ...params, mode: 'single' });
   }
 }
 

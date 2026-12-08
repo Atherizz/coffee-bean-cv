@@ -25,9 +25,9 @@ CREATE TABLE IF NOT EXISTS inspections (
     mask_path      TEXT    NOT NULL DEFAULT '',
     overlay_path   TEXT    NOT NULL DEFAULT '',
     CONSTRAINT ck_inspections_mode_requested
-        CHECK (mode_requested IN ('single', 'batch')),
+        CHECK (mode_requested IN ('single')),
     CONSTRAINT ck_inspections_mode_used
-        CHECK (mode_used IN ('single', 'batch')),
+        CHECK (mode_used IN ('single')),
     CONSTRAINT ck_inspections_total_beans
         CHECK (total_beans > 0),
     CONSTRAINT ck_inspections_is_mock

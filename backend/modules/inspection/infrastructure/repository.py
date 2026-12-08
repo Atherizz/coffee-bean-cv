@@ -155,24 +155,22 @@ class SqliteInspectionRepository:
     def list_summaries(
         self,
         *,
-        mode: str | None = None,
         label: str | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[InspectionSummary]:
-        """Return history rows newest-first with optional mode/dominant-class filters."""
+        """Return history rows newest-first with an optional dominant-class filter."""
         query = f"""
             SELECT id, created_at, filename, mode_requested, mode_used, total_beans,
                    defect_count, peaberry_count, premium_count, model_name,
                    inference_ms, overlay_path
               FROM inspections
-             WHERE (:mode IS NULL OR mode_used = :mode)
-               AND (:label IS NULL OR {_DOMINANT_CLASS_SQL} = :label)
+             WHERE (:label IS NULL OR {_DOMINANT_CLASS_SQL} = :label)
           ORDER BY created_at DESC, id DESC
              LIMIT :limit OFFSET :offset
         """
         rows = self.connection.execute(
-            query, {"mode": mode, "label": label, "limit": limit, "offset": offset}
+            query, {"label": label, "limit": limit, "offset": offset}
         ).fetchall()
         return [_to_summary(row) for row in rows]
 

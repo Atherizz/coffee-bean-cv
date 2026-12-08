@@ -101,13 +101,19 @@ class InspectionService:
         return decode_image_bytes(payload, filename)
 
     def list_samples(self) -> list[SampleImage]:
-        """List the demo images exported by `ml/scripts/prepare_split.py`."""
+        """List the demo images exported by `ml/scripts/prepare_split.py`.
+
+        Multi-bean tray images are skipped: the application only inspects single
+        beans, so offering a tray would produce a misleading one-bean result.
+        """
         if not self.samples_dir.is_dir():
             return []
         return [
             self._sample_from_path(path)
             for path in sorted(self.samples_dir.iterdir())
-            if path.is_file() and path.suffix.lower() in ALLOWED_IMAGE_SUFFIXES
+            if path.is_file()
+            and path.suffix.lower() in ALLOWED_IMAGE_SUFFIXES
+            and not path.stem.startswith("sample_batch")
         ]
 
     def read_sample(self, sample_id: str) -> tuple[np.ndarray, str]:
@@ -122,16 +128,6 @@ class InspectionService:
     def _sample_from_path(path: Path) -> SampleImage:
         """Derive metadata from the `sample_<class>_<nn>.jpg` naming convention."""
         stem = path.stem
-        if stem.startswith("sample_batch"):
-            return SampleImage(
-                id=stem,
-                name="Tray Multi-Biji Campuran",
-                filename=path.name,
-                mode_hint="batch",
-                description="Lima biji dari kelas berbeda dalam satu frame (uji Watershed).",
-                expected_class="Mixed",
-            )
-
         parts = stem.split("_")
         if len(parts) >= 2:
             class_name = parts[1].capitalize()
@@ -154,14 +150,11 @@ class InspectionService:
     def list_history(
         self,
         *,
-        mode: str | None = None,
         label: str | None = None,
         limit: int = 50,
         offset: int = 0,
     ) -> list[InspectionSummary]:
-        return self.repository.list_summaries(
-            mode=mode, label=label, limit=limit, offset=offset
-        )
+        return self.repository.list_summaries(label=label, limit=limit, offset=offset)
 
     def get_history(self, inspection_id: int) -> InspectionRecord:
         record = self.repository.get(inspection_id)

@@ -97,12 +97,11 @@ def test_samples_derive_metadata_from_filename_convention(
     items = client.get("/api/samples").json()
     by_id = {item["id"]: item for item in items}
 
-    assert set(by_id) == {"sample_premium_01", "sample_batch_mixed"}
+    # Tray samples are hidden: the app only inspects single beans.
+    assert set(by_id) == {"sample_premium_01"}
     assert by_id["sample_premium_01"]["mode_hint"] == "single"
     assert by_id["sample_premium_01"]["expected_class"] == "Premium"
     assert by_id["sample_premium_01"]["url"] == "/samples/sample_premium_01.jpg"
-    assert by_id["sample_batch_mixed"]["mode_hint"] == "batch"
-    assert by_id["sample_batch_mixed"]["expected_class"] == "Mixed"
 
     # The static mount must actually serve the file the URL points at.
     served = client.get(by_id["sample_premium_01"]["url"])
@@ -146,6 +145,12 @@ def test_inspect_single_persists_record_and_stage_images(
         "eccentricity",
         "solidity",
     }
+    # The full 49-feature contract reaches the UI, not just the shape group.
+    assert len(bean["features"]["color"]) == 18
+    assert len(bean["features"]["texture"]) == 26
+    total = sum(len(bean["features"][group]) for group in ("color", "texture", "shape"))
+    assert total == 49
+    assert all(isinstance(value, float) for value in bean["features"]["color"].values())
 
     for key in ("original_url", "lab_url", "mask_url", "overlay_url"):
         url = body["visuals"][key]
@@ -157,19 +162,19 @@ def test_inspect_single_persists_record_and_stage_images(
     assert (tmp_path / "storage" / str(body["id"]) / "overlay.png").is_file()
 
 
-def test_inspect_batch_separates_touching_beans(client: TestClient) -> None:
+def test_inspect_rejects_the_removed_batch_mode(client: TestClient) -> None:
+    """Batch was removed: training and inference both use the single-bean path,
+    because the two segmentation paths normalise the ROI to different scales."""
     response = client.post(
         "/api/inspect",
         files={"file": ("tray.png", _png(_tray_image()), "image/png")},
         data={"mode": "batch"},
     )
 
-    assert response.status_code == 201, response.text
+    assert response.status_code == 400
     body = response.json()
-    assert body["mode_used"] == "batch"
-    assert body["total_beans"] == 3
-    assert [bean["bean_index"] for bean in body["beans"]] == [1, 2, 3]
-    assert sum(body["counts"].values()) == 3
+    assert body["error_code"] == "INVALID_MODE"
+    assert body["details"]["mode"] == "batch"
 
 
 def test_inspect_rejects_the_removed_auto_mode(client: TestClient) -> None:
@@ -284,19 +289,16 @@ def _run_inspection(client: TestClient, mode: str, image: np.ndarray) -> dict:
     return response.json()
 
 
-def test_history_lists_newest_first_and_filters(client: TestClient) -> None:
-    single = _run_inspection(client, "single", _single_bean_image())
-    batch = _run_inspection(client, "batch", _tray_image())
+def test_history_lists_newest_first(client: TestClient) -> None:
+    first = _run_inspection(client, "single", _single_bean_image())
+    second = _run_inspection(client, "single", _single_bean_image())
 
     rows = client.get("/api/history").json()
-    assert [row["id"] for row in rows] == [batch["id"], single["id"]]
-    assert rows[0]["mode_used"] == "batch"
-    assert rows[0]["total_beans"] == 3
+    assert [row["id"] for row in rows] == [second["id"], first["id"]]
+    assert rows[0]["mode_used"] == "single"
+    assert rows[0]["total_beans"] == 1
     assert rows[0]["overlay_path"].startswith("/storage/")
     assert rows[0]["source"] == "api"
-
-    only_batch = client.get("/api/history", params={"mode": "batch"}).json()
-    assert [row["id"] for row in only_batch] == [batch["id"]]
 
     limited = client.get("/api/history", params={"limit": 1}).json()
     assert len(limited) == 1
@@ -314,7 +316,7 @@ def test_history_label_filter_matches_the_dominant_class(client: TestClient) -> 
 
 
 def test_history_detail_round_trips_the_inspection(client: TestClient) -> None:
-    created = _run_inspection(client, "batch", _tray_image())
+    created = _run_inspection(client, "single", _single_bean_image())
 
     detail = client.get(f"/api/history/{created['id']}")
     assert detail.status_code == 200
@@ -416,3 +418,20 @@ def test_benchmark_accepts_null_hyperparameters(client: TestClient, tmp_path: Pa
     served = client.get("/api/benchmark").json()
     assert served["is_mock"] is False
     assert served["models"][2]["best_params"]["max_depth"] is None
+
+
+def test_inspect_rejects_an_image_without_a_bean(client: TestClient) -> None:
+    """A blank photo still produces a mask, just an empty one. Reporting a
+    confident prediction from it would be worse than an explicit error."""
+    blank = np.full((500, 500, 3), 255, dtype=np.uint8)
+
+    response = client.post(
+        "/api/inspect",
+        files={"file": ("blank.png", _png(blank), "image/png")},
+        data={"mode": "single"},
+    )
+
+    assert response.status_code == 422
+    body = response.json()
+    assert body["error_code"] == "NO_BEAN_DETECTED"
+    assert client.get("/api/history").json() == []

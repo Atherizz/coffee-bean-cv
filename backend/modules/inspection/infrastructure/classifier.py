@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import cv2
 import numpy as np
 
 from ....core.model_state import get_classifier
@@ -18,12 +17,10 @@ from ...inspection.domain.entities import (
     BeanPrediction,
     FeatureGroups,
     InspectionOutcome,
+    ShapeDescriptors,
 )
-from ...inspection.domain.errors import ModelInferenceFailed
-from .imaging import describe_shape, mask_to_bgr
-
-_BOX_THICKNESS = 2
-_LABEL_SCALE = 0.5
+from ...inspection.domain.errors import ModelInferenceFailed, NoBeanDetected
+from .imaging import mask_to_bgr
 
 
 @dataclass(frozen=True)
@@ -70,7 +67,7 @@ class TrainedClassifier:
             overlay_bgr=visuals["overlay_bgr"],
         )
         outcome = InspectionOutcome(
-            mode_used="batch" if output.get("mode_used") == "batch" else "single",
+            mode_used="single",
             model_name=str(output.get("model_name", "CoffeeBeanClassifier")),
             is_mock=bool(output.get("is_mock", False)),
             inference_ms=0.0,  # filled by the service, which owns the timer
@@ -80,44 +77,60 @@ class TrainedClassifier:
 
 
 class ProvisionalClassifier:
-    """Track 1 segmentation + provisional geometric rules."""
+    """Track 1 segmentation + provisional geometric rules.
+
+    Only the single-bean path is wired. `segment_multi_beans` remains a Track 1
+    deliverable and stays unit-tested, but the application never calls it: training
+    uses `segment_single_bean`, and the two paths normalise the ROI differently, so
+    mixing them would feed the classifier a feature scale it never saw.
+    """
 
     def predict(self, image_bgr: np.ndarray, mode: str) -> tuple[InspectionOutcome, StageImages]:
-        from ml.cv.segmentation import segment_multi_beans, segment_single_bean
+        from ml.cv.segmentation import segment_single_bean
 
-        if mode == "single":
+        try:
             single = segment_single_bean(image_bgr)
-            beans = [_predict_single(single)]
-            stage_images = StageImages(
-                original_bgr=single["roi_bgr"],
-                lab_bgr=single["lab_vis_bgr"],
-                mask_bgr=mask_to_bgr(single["mask"]),
-                overlay_bgr=single["mask_overlay_bgr"],
-            )
-            return _outcome("single", beans), stage_images
+        except Exception as exc:  # OpenCV/K-means failure is not the caller's fault
+            raise ModelInferenceFailed(f"{type(exc).__name__}: {exc}") from exc
 
-        multi = segment_multi_beans(image_bgr)
-        scale = float(multi["scale_to_work"]) or 1.0
-
-        beans: list[BeanPrediction] = []
-        boxes_work: list[tuple[BeanPrediction, tuple[int, int, int, int]]] = []
-        for bean in multi["beans"]:
-            prediction = _predict_single(bean)
-            beans.append(prediction)
-            boxes_work.append((prediction, _scale_bbox(prediction.bbox, scale)))
-
+        beans = [_predict_single(single)]
         stage_images = StageImages(
-            original_bgr=multi["work_bgr"],
-            lab_bgr=multi["lab_vis_bgr"],
-            mask_bgr=multi["mask_full_bgr"],
-            overlay_bgr=_draw_boxes(multi["work_bgr"], boxes_work),
+            original_bgr=single["roi_bgr"],
+            lab_bgr=single["lab_vis_bgr"],
+            mask_bgr=mask_to_bgr(single["mask"]),
+            overlay_bgr=single["mask_overlay_bgr"],
         )
-        return _outcome("batch", beans), stage_images
+        return _outcome(beans), stage_images
 
 
 def _predict_single(segment: dict) -> BeanPrediction:
-    """Classify one segmented bean with the provisional rules."""
-    shape = describe_shape(segment["mask"])
+    """Extract the 49 features and classify one segmented bean.
+
+    Features come from `ml.cv.features.extract_features`, the same function that
+    built `features.csv`, so the UI shows exactly the numbers a model would see.
+    """
+    from ml.cv.features import extract_features, group_features
+
+    mask = segment["mask"]
+    if int(np.count_nonzero(mask)) == 0:
+        # A blank or off-target photo still yields a mask, just an empty one. Without
+        # this guard the shape features are all zero and the bean is reported as a
+        # confident prediction, which is worse than an explicit error.
+        raise NoBeanDetected()
+
+    try:
+        flat = extract_features(segment["roi_bgr"], mask)
+    except Exception as exc:  # ValueError from the feature contract
+        raise ModelInferenceFailed(f"{type(exc).__name__}: {exc}") from exc
+
+    grouped = group_features(flat)
+    shape = ShapeDescriptors(
+        area=grouped["shape"]["area"],
+        perimeter=grouped["shape"]["perimeter"],
+        circularity=grouped["shape"]["circularity"],
+        eccentricity=grouped["shape"]["eccentricity"],
+        solidity=grouped["shape"]["solidity"],
+    )
     predicted, confidence, probabilities = rules.classify_shape(shape)
     return BeanPrediction(
         bean_index=int(segment.get("bean_index", 1)),
@@ -126,22 +139,16 @@ def _predict_single(segment: dict) -> BeanPrediction:
         confidence=confidence,
         probabilities=probabilities,
         features=FeatureGroups(
-            color={},
-            texture={},
-            shape={
-                "area": shape.area,
-                "perimeter": shape.perimeter,
-                "circularity": shape.circularity,
-                "eccentricity": shape.eccentricity,
-                "solidity": shape.solidity,
-            },
+            color=grouped["color"],
+            texture=grouped["texture"],
+            shape=grouped["shape"],
         ),
     )
 
 
-def _outcome(mode_used: str, beans: list[BeanPrediction]) -> InspectionOutcome:
+def _outcome(beans: list[BeanPrediction]) -> InspectionOutcome:
     return InspectionOutcome(
-        mode_used="batch" if mode_used == "batch" else "single",
+        mode_used="single",
         model_name="Provisional geometric rules (menunggu model_bundle.joblib)",
         is_mock=True,
         inference_ms=0.0,
@@ -160,48 +167,6 @@ def _normalise_features(raw: object) -> FeatureGroups:
             shape={k: float(v) for k, v in (raw.get("shape") or {}).items()},
         )
     return FeatureGroups(shape={k: float(v) for k, v in raw.items()})
-
-
-def _scale_bbox(bbox: tuple[int, int, int, int], scale: float) -> tuple[int, int, int, int]:
-    """Map an original-image bbox onto the working-scale canvas."""
-    x, y, w, h = bbox
-    return (
-        int(round(x * scale)),
-        int(round(y * scale)),
-        max(1, int(round(w * scale))),
-        max(1, int(round(h * scale))),
-    )
-
-
-def _draw_boxes(
-    canvas: np.ndarray, boxes: list[tuple[BeanPrediction, tuple[int, int, int, int]]]
-) -> np.ndarray:
-    """Draw per-class bounding boxes and labels on a copy of the canvas."""
-    from ml.config import LABEL_COLORS_BGR
-
-    drawn = canvas.copy()
-    for bean, (x, y, w, h) in boxes:
-        colour = LABEL_COLORS_BGR.get(bean.predicted_class, (255, 255, 255))
-        cv2.rectangle(drawn, (x, y), (x + w, y + h), colour, _BOX_THICKNESS)
-        label = f"#{bean.bean_index} {bean.predicted_class} {bean.confidence * 100:.0f}%"
-        (text_w, text_h), baseline = cv2.getTextSize(
-            label, cv2.FONT_HERSHEY_SIMPLEX, _LABEL_SCALE, 1
-        )
-        top = max(0, y - text_h - baseline - 4)
-        cv2.rectangle(
-            drawn, (x, top), (x + text_w + 6, top + text_h + baseline + 4), colour, -1
-        )
-        cv2.putText(
-            drawn,
-            label,
-            (x + 3, top + text_h + 2),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            _LABEL_SCALE,
-            (255, 255, 255),
-            1,
-            cv2.LINE_AA,
-        )
-    return drawn
 
 
 def build_classifier() -> TrainedClassifier | ProvisionalClassifier:

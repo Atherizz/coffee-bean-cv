@@ -48,7 +48,7 @@
       key: 'mask',
       step: 'Tahap 3',
       title: 'Mask Segmentasi',
-      subtitle: 'K-means (K=2) + Closing + Dilasi ROI / Watershed',
+      subtitle: 'K-means (K=2) + Closing + Opening + Dilasi',
       urlKey: 'mask_url',
     },
     {

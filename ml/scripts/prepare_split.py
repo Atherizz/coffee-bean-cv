@@ -126,7 +126,8 @@ def scan_raw_dataset(
 
     if not rows:
         raise RuntimeError(
-            f"No valid images found under {raw_path}. Expected folders: {[c.lower() for c in CLASS_NAMES]}"
+            f"No valid images found under {raw_path}. "
+            f"Expected folders: {[c.lower() for c in CLASS_NAMES]}"
         )
 
     return pd.DataFrame(rows)
@@ -298,14 +299,18 @@ def main() -> None:
         default=DATA_PROCESSED_DIR / "split.csv",
         help="Output split CSV path.",
     )
-    parser.add_argument("--samples-dir", type=Path, default=SAMPLES_DIR, help="Demo samples directory.")
+    parser.add_argument(
+        "--samples-dir", type=Path, default=SAMPLES_DIR, help="Demo samples directory."
+    )
     parser.add_argument("--max-per-class", type=int, default=None, help="Optional per-class cap.")
     parser.add_argument(
         "--skip-verify",
         action="store_true",
         help="Skip per-image header decode verification for faster scans on slow network mounts.",
     )
-    parser.add_argument("--workers", type=int, default=12, help="Concurrent file verification threads.")
+    parser.add_argument(
+        "--workers", type=int, default=12, help="Concurrent file verification threads."
+    )
     args = parser.parse_args()
 
     split_df = build_stratified_split(
