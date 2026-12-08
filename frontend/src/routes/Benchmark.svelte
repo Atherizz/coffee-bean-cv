@@ -127,7 +127,8 @@
             <p class="mt-0.5 opacity-90">
               {report.source === 'local-preview'
                 ? 'Menampilkan laporan benchmark simulasi sesuai kontrak benchmark_report.json. Data otomatis beralih saat FastAPI berjalan.'
-                : 'Metrik berasal dari create_mock_artifacts.py. Jalankan ml/train.py pada dataset USK-Coffee untuk metrik pelatihan asli.'}
+                : report.note ??
+                  'Metrik belum diukur. Jalankan ml/train.py untuk menghasilkan ml/artifacts/benchmark_report.json.'}
             </p>
           </div>
         </div>

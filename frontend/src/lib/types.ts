@@ -121,6 +121,7 @@ export interface BenchmarkReport {
   models: BenchmarkModel[];
   ablation: AblationRow[];
   mdi_feature_importance: MdiFeatureImportance[];
+  note?: string | null;
   source?: 'api' | 'local-preview';
 }
 
