@@ -104,75 +104,6 @@ const BEAN_PRESETS: Record<string, {
       },
     ],
   },
-  sample_batch_mixed: {
-    name: 'Batch Multi-Biji (5 Biji)',
-    filename: 'batch_mixed_5beans.jpg',
-    mode_hint: 'batch',
-    description: 'Uji Watershed pemisahan multi-biji: campuran Premium, Peaberry, dan Defect.',
-    expected_class: 'Mixed',
-    beans: [
-      {
-        bean_index: 1,
-        cx: 132,
-        cy: 148,
-        rx: 52,
-        ry: 74,
-        angleDeg: -22,
-        predicted_class: 'Premium',
-        confidence: 0.951,
-        probabilities: { Premium: 0.951, Peaberry: 0.036, Defect: 0.013 },
-        seed: 411,
-      },
-      {
-        bean_index: 2,
-        cx: 355,
-        cy: 135,
-        rx: 56,
-        ry: 62,
-        angleDeg: 10,
-        predicted_class: 'Peaberry',
-        confidence: 0.918,
-        probabilities: { Peaberry: 0.918, Premium: 0.068, Defect: 0.014 },
-        seed: 412,
-      },
-      {
-        bean_index: 3,
-        cx: 246,
-        cy: 262,
-        rx: 50,
-        ry: 70,
-        angleDeg: 18,
-        predicted_class: 'Defect',
-        confidence: 0.969,
-        probabilities: { Defect: 0.969, Premium: 0.021, Peaberry: 0.01 },
-        seed: 413,
-      },
-      {
-        bean_index: 4,
-        cx: 145,
-        cy: 368,
-        rx: 53,
-        ry: 76,
-        angleDeg: 12,
-        predicted_class: 'Premium',
-        confidence: 0.934,
-        probabilities: { Premium: 0.934, Peaberry: 0.049, Defect: 0.017 },
-        seed: 414,
-      },
-      {
-        bean_index: 5,
-        cx: 358,
-        cy: 356,
-        rx: 54,
-        ry: 60,
-        angleDeg: -8,
-        predicted_class: 'Peaberry',
-        confidence: 0.892,
-        probabilities: { Peaberry: 0.892, Premium: 0.088, Defect: 0.02 },
-        seed: 415,
-      },
-    ],
-  },
 };
 
 function seededNoise(seed: number, offset: number): number {
@@ -486,7 +417,7 @@ async function synthesizeVisualsFromUploadedFile(
     predicted = 'Peaberry';
   }
 
-  const modeUsed: UsedMode = mode === 'batch' ? 'batch' : 'single';
+  const modeUsed: UsedMode = 'single';
   const confidence = predicted === 'Defect' ? 0.93 : predicted === 'Peaberry' ? 0.9 : 0.94;
   const probs: Record<BeanClass, number> =
     predicted === 'Premium'
@@ -580,14 +511,7 @@ export async function runMockInspection(params: {
   }
 
   const preset = BEAN_PRESETS[params.sampleId ?? 'sample_premium_01'] ?? BEAN_PRESETS.sample_premium_01;
-  const modeUsed: UsedMode =
-    params.mode === 'single'
-      ? 'single'
-      : params.mode === 'batch'
-        ? 'batch'
-        : preset.beans.length > 1
-          ? 'batch'
-          : 'single';
+  const modeUsed: UsedMode = 'single';
 
   const activeSpecs = modeUsed === 'single' ? [preset.beans[0]] : preset.beans;
 
@@ -614,7 +538,7 @@ export async function runMockInspection(params: {
     mode_used: modeUsed,
     model_name: 'SVM (RBF) + All 49 Fitur [Preview Lokal]',
     is_mock: true,
-    inference_ms: modeUsed === 'batch' ? 64.2 : 31.8,
+    inference_ms: 31.8,
     total_beans: beans.length,
     counts,
     percentages,
@@ -663,7 +587,7 @@ function getSeededInspections(): InspectionResult[] {
       created_at: new Date(now - offsetMins * 60_000).toISOString(),
       filename: preset.filename,
       mode_requested: preset.mode_hint,
-      mode_used: preset.beans.length > 1 ? 'batch' : 'single',
+      mode_used: 'single',
       model_name: 'SVM (RBF) + All 49 Fitur [Preview Lokal]',
       is_mock: true,
       inference_ms: preset.beans.length > 1 ? 61.5 : 29.4,

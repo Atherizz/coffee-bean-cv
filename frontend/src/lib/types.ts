@@ -1,7 +1,7 @@
 export type BeanClass = 'Defect' | 'Peaberry' | 'Premium';
 
-export type InspectMode = 'single' | 'batch';
-export type UsedMode = 'single' | 'batch';
+export type InspectMode = 'single';
+export type UsedMode = 'single';
 export type AppRoute = 'inspector' | 'benchmark' | 'history';
 
 export interface HealthResponse {

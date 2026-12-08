@@ -19,7 +19,6 @@
   let errorMsg = $state<string | null>(null);
 
   let searchQuery = $state('');
-  let modeFilter = $state<'all' | 'single' | 'batch'>('all');
   let labelFilter = $state<'all' | BeanClass>('all');
 
   type SortCol = 'created_at' | 'filename' | 'total_beans' | 'inference_ms';
@@ -42,7 +41,6 @@
     errorMsg = null;
     try {
       const res = await fetchHistory({
-        mode: modeFilter === 'all' ? undefined : modeFilter,
         label: labelFilter === 'all' ? undefined : labelFilter,
       });
       items = res.items;
@@ -73,7 +71,6 @@
 
     return items
       .filter((row) => {
-        if (modeFilter !== 'all' && row.mode_used !== modeFilter) return false;
         if (labelFilter !== 'all' && getDominantClass(row) !== labelFilter) return false;
         if (q) {
           return (
@@ -190,18 +187,6 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <label for="filter-mode" class="sr-only">Filter mode segmentasi</label>
-      <select
-        id="filter-mode"
-        bind:value={modeFilter}
-        onchange={loadHistory}
-        class="min-h-[44px] md:min-h-[36px] rounded-[6px] border border-border bg-raised px-3 text-xs font-medium text-ink focus:border-ink focus:bg-sheet focus:outline-none"
-      >
-        <option value="all">Semua Mode</option>
-        <option value="single">Single (Lab+Dilasi)</option>
-        <option value="batch">Batch (Watershed)</option>
-      </select>
-
       <label for="filter-label" class="sr-only">Filter kelas dominan</label>
       <select
         id="filter-label"
@@ -247,17 +232,16 @@
         Tidak ada catatan riwayat ditemukan
       </h2>
       <p class="prose-measure mt-1 text-sm text-muted">
-        {searchQuery || modeFilter !== 'all' || labelFilter !== 'all'
-          ? 'Coba ubah filter mode, kelas dominan, atau kata kunci pencarian.'
+        {searchQuery || labelFilter !== 'all'
+          ? 'Coba ubah filter kelas dominan atau kata kunci pencarian.'
           : 'Jalankan inspeksi pertama di halaman Inspector untuk menyimpan rekaman di SQLite.'}
       </p>
       <div class="mt-5 flex gap-2">
-        {#if searchQuery || modeFilter !== 'all' || labelFilter !== 'all'}
+        {#if searchQuery || labelFilter !== 'all'}
           <button
             type="button"
             onclick={() => {
               searchQuery = '';
-              modeFilter = 'all';
               labelFilter = 'all';
               loadHistory();
             }}

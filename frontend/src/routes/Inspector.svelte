@@ -5,7 +5,7 @@
   import Icon from '../components/Icon.svelte';
   import StepViewer from '../components/StepViewer.svelte';
   import { fetchSamples, inspectCoffeeImage } from '../lib/api';
-  import type { InspectMode, InspectionResult, SampleItem } from '../lib/types';
+  import type { InspectionResult, SampleItem } from '../lib/types';
 
   interface Props {
     onStatusRefresh?: () => void;
@@ -15,7 +15,6 @@
 
   let samples = $state<SampleItem[]>([]);
   let samplesLoading = $state(true);
-  let selectedMode = $state<InspectMode>('single');
   let selectedFile = $state<File | null>(null);
   let selectedFilePreview = $state<string | null>(null);
   let activeSampleId = $state<string | null>(null);
@@ -28,25 +27,6 @@
 
   let fileInputEl = $state<HTMLInputElement | null>(null);
 
-  const MODE_OPTIONS: Array<{
-    id: InspectMode;
-    label: string;
-    hint: string;
-    icon: 'focus' | 'layers';
-  }> = [
-    {
-      id: 'single',
-      label: 'Single',
-      hint: 'Satu biji per foto · L*a*b* K-means + Dilasi',
-      icon: 'focus',
-    },
-    {
-      id: 'batch',
-      label: 'Batch',
-      hint: 'Banyak biji dalam satu foto · Watershed',
-      icon: 'layers',
-    },
-  ];
 
   onMount(async () => {
     try {
@@ -99,19 +79,16 @@
       errorMsg = 'Pilih foto biji kopi atau klik salah satu sampel bawaan terlebih dahulu.';
       return;
     }
-    await executeInspect({ file: selectedFile, mode: selectedMode });
+    await executeInspect({ file: selectedFile });
   }
 
   async function runSampleInspection(sample: SampleItem) {
     setUploadedFile(null);
     activeSampleId = sample.id;
-    // A tray sample must be inspected in batch mode, otherwise the single-bean
-    // path keeps only the largest component and silently drops the other beans.
-    if (sample.mode_hint) selectedMode = sample.mode_hint;
-    await executeInspect({ sampleId: sample.id, mode: selectedMode });
+    await executeInspect({ sampleId: sample.id });
   }
 
-  async function executeInspect(params: { file?: File; sampleId?: string; mode: InspectMode }) {
+  async function executeInspect(params: { file?: File; sampleId?: string }) {
     inspecting = true;
     errorMsg = null;
     try {
@@ -138,7 +115,7 @@
         Inspektor Mutu Biji Kopi
       </h1>
       <p class="mt-1 text-sm text-muted">
-        Segmentasi <span class="font-medium text-ink">CIE L*a*b* + K-Means (K=2) + Dilasi</span> &amp; pemisahan multi-biji <span class="font-medium text-ink">Watershed</span> untuk ekstraksi 49 fitur klasik.
+        Segmentasi <span class="font-medium text-ink">CIE L*a*b* + K-Means (K=2) + Dilasi</span> untuk ekstraksi 49 fitur klasik pada satu biji per citra.
       </p>
     </div>
 
@@ -220,40 +197,8 @@
         </div>
       </div>
 
-      <!-- Selector Mode + Run Button -->
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-col gap-1">
-          <span class="text-xs font-medium text-muted">Mode Segmentasi</span>
-          <div
-            role="radiogroup"
-            aria-label="Mode segmentasi biji kopi"
-            class="inline-flex flex-wrap gap-1 rounded-[6px] bg-raised p-1"
-          >
-            {#each MODE_OPTIONS as modeOpt (modeOpt.id)}
-              {@const active = selectedMode === modeOpt.id}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={active}
-                title={modeOpt.hint}
-                onclick={() => {
-                  selectedMode = modeOpt.id;
-                  // A result belongs to the mode that produced it; switching mode
-                  // without re-running would label a stale single-bean result as batch.
-                  result = null;
-                  errorMsg = null;
-                }}
-                class="inline-flex min-h-[44px] md:min-h-[34px] items-center gap-1.5 rounded-[4px] px-3 text-xs font-medium transition-colors {active
-                  ? 'bg-active-pill text-ink'
-                  : 'text-muted hover:text-ink'}"
-              >
-                <Icon name={modeOpt.icon} size={16} />
-                <span>{modeOpt.label}</span>
-              </button>
-            {/each}
-          </div>
-        </div>
-
+      <!-- Run Button -->
+      <div class="flex justify-end">
         <button
           type="button"
           disabled={!selectedFile || inspecting}
@@ -271,7 +216,7 @@
       <div>
         <h2 class="text-sm font-semibold text-ink">1-Klik Sampel Uji Bawaan</h2>
         <p class="text-[13px] text-muted">
-          Langsung uji pipeline pada contoh citra Single USK-Coffee &amp; Multi-Biji Watershed.
+          Langsung uji pipeline pada contoh citra single-bean USK-Coffee.
         </p>
       </div>
 
@@ -301,7 +246,7 @@
               <div class="min-w-0 flex-1">
                 <div class="truncate text-[13px] font-medium text-ink">{sample.name}</div>
                 <div class="truncate text-xs text-muted">
-                  {sample.mode_hint === 'batch' ? 'Batch Watershed' : 'Single Lab+Dilasi'}
+                  Single Bean · L*a*b* + K-Means + Dilasi
                 </div>
               </div>
             </button>
