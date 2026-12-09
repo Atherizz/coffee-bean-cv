@@ -17,6 +17,17 @@ import type {
 
 export type DataSourceMode = 'auto' | 'local-preview';
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+
+export function apiUrl(path: string): string {
+  if (!path) return path;
+  if (/^(https?:)?\/\//i.test(path) || path.startsWith('data:') || path.startsWith('blob:')) {
+    return path;
+  }
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  return API_BASE_URL ? `${API_BASE_URL}${normalized}` : normalized;
+}
+
 let preferredMode: DataSourceMode = 'auto';
 
 export function getPreferredDataMode(): DataSourceMode {
@@ -54,10 +65,10 @@ function normalizeVisuals(raw: Record<string, unknown> | undefined) {
     return '';
   };
   return {
-    original_url: pick('original_url', 'original', 'original_path'),
-    lab_url: pick('lab_url', 'lab', 'lab_path'),
-    mask_url: pick('mask_url', 'mask', 'mask_path'),
-    overlay_url: pick('overlay_url', 'overlay', 'overlay_path'),
+    original_url: apiUrl(pick('original_url', 'original', 'original_path')),
+    lab_url: apiUrl(pick('lab_url', 'lab', 'lab_path')),
+    mask_url: apiUrl(pick('mask_url', 'mask', 'mask_path')),
+    overlay_url: apiUrl(pick('overlay_url', 'overlay', 'overlay_path')),
   };
 }
 
@@ -75,7 +86,7 @@ export async function fetchHealth(): Promise<{ data: HealthResponse; backendReac
     return { data: getMockHealth(), backendReachable: false };
   }
   try {
-    const data = await fetchJsonWithTimeout<HealthResponse>('/api/health', undefined, 2500);
+    const data = await fetchJsonWithTimeout<HealthResponse>(apiUrl('/api/health'), undefined, 2500);
     return { data, backendReachable: true };
   } catch {
     return { data: getMockHealth(), backendReachable: false };
@@ -87,8 +98,15 @@ export async function fetchSamples(): Promise<{ items: SampleItem[]; source: 'ap
     return { items: getMockSamples(), source: 'local-preview' };
   }
   try {
-    const raw = await fetchJsonWithTimeout<SampleItem[] | { samples: SampleItem[] }>('/api/samples', undefined, 2500);
-    const items = Array.isArray(raw) ? raw : raw.samples ?? [];
+    const raw = await fetchJsonWithTimeout<SampleItem[] | { samples: SampleItem[] }>(
+      apiUrl('/api/samples'),
+      undefined,
+      2500,
+    );
+    const items = (Array.isArray(raw) ? raw : raw.samples ?? []).map((item) => ({
+      ...item,
+      url: apiUrl(item.url),
+    }));
     if (items.length === 0) {
       return { items: getMockSamples(), source: 'local-preview' };
     }
@@ -117,7 +135,7 @@ export async function inspectCoffeeImage(params: {
 
   try {
     const raw = await fetchJsonWithTimeout<Record<string, unknown>>(
-      '/api/inspect',
+      apiUrl('/api/inspect'),
       { method: 'POST', body: formData },
       15000,
     );
@@ -138,7 +156,7 @@ export async function fetchBenchmark(): Promise<BenchmarkReport> {
     return getMockBenchmark();
   }
   try {
-    const data = await fetchJsonWithTimeout<BenchmarkReport>('/api/benchmark', undefined, 3500);
+    const data = await fetchJsonWithTimeout<BenchmarkReport>(apiUrl('/api/benchmark'), undefined, 3500);
     return { ...data, source: 'api' };
   } catch {
     return getMockBenchmark();
@@ -164,12 +182,13 @@ export async function fetchHistory(filters?: {
 
   try {
     const raw = await fetchJsonWithTimeout<HistorySummary[] | { items: HistorySummary[] }>(
-      `/api/history${query ? `?${query}` : ''}`,
+      apiUrl(`/api/history${query ? `?${query}` : ''}`),
       undefined,
       3000,
     );
     const items = (Array.isArray(raw) ? raw : raw.items ?? []).map((row) => ({
       ...row,
+      overlay_path: row.overlay_path ? apiUrl(row.overlay_path) : row.overlay_path,
       source: 'api' as const,
     }));
     return { items, source: 'api' };
@@ -186,7 +205,11 @@ export async function fetchHistoryDetail(id: string | number): Promise<Inspectio
   }
 
   try {
-    const raw = await fetchJsonWithTimeout<Record<string, unknown>>(`/api/history/${id}`, undefined, 4000);
+    const raw = await fetchJsonWithTimeout<Record<string, unknown>>(
+      apiUrl(`/api/history/${id}`),
+      undefined,
+      4000,
+    );
     return normalizeInspection(raw);
   } catch (err) {
     const mock = getMockHistoryDetail(id);
@@ -201,7 +224,7 @@ export async function deleteHistoryRecord(id: string | number): Promise<void> {
     return;
   }
   try {
-    const res = await fetch(`/api/history/${id}`, { method: 'DELETE' });
+    const res = await fetch(apiUrl(`/api/history/${id}`), { method: 'DELETE' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
   } catch {
     deleteMockHistory(id);

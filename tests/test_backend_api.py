@@ -45,6 +45,7 @@ def build_client(tmp_path: Path, monkeypatch, **env: str) -> TestClient:
     monkeypatch.setenv("COFFEE_STORAGE_DIR", str(tmp_path / "storage"))
     monkeypatch.setenv("COFFEE_SAMPLES_DIR", str(tmp_path / "samples"))
     monkeypatch.setenv("COFFEE_BENCHMARK_REPORT_PATH", str(tmp_path / "benchmark_report.json"))
+    monkeypatch.setenv("COFFEE_MODEL_BUNDLE_PATH", str(tmp_path / "model_bundle.joblib"))
     for key, value in env.items():
         monkeypatch.setenv(f"COFFEE_{key.upper()}", value)
 
@@ -435,3 +436,74 @@ def test_inspect_rejects_an_image_without_a_bean(client: TestClient) -> None:
     body = response.json()
     assert body["error_code"] == "NO_BEAN_DETECTED"
     assert client.get("/api/history").json() == []
+
+
+def _write_dummy_bundle(path: Path) -> Path:
+    import joblib
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.svm import SVC
+
+    from ml.config import CLASS_NAMES, FEATURE_NAMES
+
+    rng = np.random.default_rng(42)
+    x = rng.normal(size=(30, len(FEATURE_NAMES)))
+    y = np.repeat(np.arange(len(CLASS_NAMES)), 10)
+    pipe = Pipeline(
+        [("scaler", StandardScaler()), ("clf", SVC(kernel="rbf", C=1.0, probability=True))]
+    )
+    pipe.fit(x, y)
+
+    joblib.dump(
+        {
+            "model": pipe.named_steps["clf"],
+            "scaler": pipe.named_steps["scaler"],
+            "pca": None,
+            "feature_names": list(FEATURE_NAMES),
+            "class_names": list(CLASS_NAMES),
+            "model_name": "SVM (RBF) + All Features",
+            "uses_pca": False,
+            "is_mock": False,
+        },
+        path,
+    )
+    return path
+
+
+def test_trained_classifier_health_inspect_and_empty_mask_error(
+    tmp_path: Path, monkeypatch
+) -> None:
+    bundle_path = _write_dummy_bundle(tmp_path / "trained_bundle.joblib")
+    blank = np.full((500, 500, 3), 255, dtype=np.uint8)
+
+    try:
+        with build_client(
+            tmp_path, monkeypatch, model_bundle_path=str(bundle_path)
+        ) as trained_client:
+            health = trained_client.get("/api/health").json()
+            assert health["status"] == "ok"
+            assert health["model_loaded"] is True
+            assert health["is_mock"] is False
+
+            empty_response = trained_client.post(
+                "/api/inspect",
+                files={"file": ("blank.png", _png(blank), "image/png")},
+                data={"mode": "single"},
+            )
+            assert empty_response.status_code == 422
+            assert empty_response.json()["error_code"] == "NO_BEAN_DETECTED"
+            assert trained_client.get("/api/history").json() == []
+
+            ok_response = trained_client.post(
+                "/api/inspect",
+                files={"file": ("bean.png", _png(_single_bean_image()), "image/png")},
+                data={"mode": "single"},
+            )
+            assert ok_response.status_code == 201
+            payload = ok_response.json()
+            assert payload["is_mock"] is False
+            assert payload["total_beans"] == 1
+            assert payload["mode_used"] == "single"
+    finally:
+        get_settings.cache_clear()
+        model_state.reset()

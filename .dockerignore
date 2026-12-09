@@ -1,0 +1,34 @@
+.git
+.github
+.venv
+venv
+__pycache__
+*.py[cod]
+*.egg-info
+.pytest_cache
+.ruff_cache
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+.env
+.env.*
+!.env.example
+
+# Raw datasets & notebooks stay out of the API runtime image
+data/
+ml/notebooks/
+ml/scripts/
+
+# Frontend is deployed separately to Cloudflare Workers
+frontend/
+
+# Local runtime state & tests
+backend/*.db
+backend/*.sqlite3
+backend/storage/*
+!backend/storage/.gitkeep
+tests/
+*.md
+!README.md

@@ -28,9 +28,10 @@ class ModelInfo:
 
 def _probe() -> tuple[Any | None, ModelInfo]:
     try:
+        from backend.core.config import get_settings
         from ml.inference import CoffeeBeanClassifier
 
-        classifier = CoffeeBeanClassifier()
+        classifier = CoffeeBeanClassifier(bundle_path=get_settings().model_bundle_path)
     except Exception as exc:  # NotImplementedError until Track 3, plus unreadable bundles
         return None, ModelInfo(
             loaded=False,

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from ml.config import BENCHMARK_REPORT_PATH, SAMPLES_DIR
+from ml.config import BENCHMARK_REPORT_PATH, MODEL_BUNDLE_PATH, SAMPLES_DIR
 
 BACKEND_DIR: Path = Path(__file__).resolve().parent.parent
 
@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     # Artefacts owned by the ML tracks; read-only from the backend.
     samples_dir: Path = SAMPLES_DIR
     benchmark_report_path: Path = BENCHMARK_REPORT_PATH
+    model_bundle_path: Path = MODEL_BUNDLE_PATH
 
     max_upload_bytes: int = 15 * 1024 * 1024
 
@@ -41,7 +42,11 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return [
+            origin.strip().rstrip("/")
+            for origin in self.cors_origins.split(",")
+            if origin.strip()
+        ]
 
 
 @lru_cache

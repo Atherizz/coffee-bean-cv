@@ -9,6 +9,8 @@ venv/
 # Environment & OS
 .env
 .env.*
+!.env.example
+!frontend/.env.example
 .DS_Store
 Thumbs.db
 
@@ -17,14 +19,18 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
-# ML generated artifacts: produced by ml/train.py, shared via Google Drive
-# (see AGENTS.md). Committing them would let a stale report or bundle be served
-# as if it were freshly trained.
+# Runtime ML artifacts & demo samples (<500 KB total) are allowlisted so
+# Dokploy builds directly from Git with the trained model and demo photos.
 ml/artifacts/*.joblib
+!ml/artifacts/model_bundle.joblib
 ml/artifacts/*.json
+!ml/artifacts/benchmark_report.json
+!ml/artifacts/model_contract.json
+!ml/artifacts/golden_sample.json
 ml/artifacts/samples/*
-!ml/artifacts/.gitkeep
 !ml/artifacts/samples/.gitkeep
+!ml/artifacts/samples/*.jpg
+!ml/artifacts/samples/*.png
 
 # Backend runtime storage & SQLite DB
 backend/storage/*

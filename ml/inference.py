@@ -42,6 +42,10 @@ class ModelBundleError(RuntimeError):
     """Raised when the bundle is missing, unreadable, or off-contract."""
 
 
+class NoBeanDetectedError(ValueError):
+    """Raised when segmentation produces an empty foreground mask."""
+
+
 class CoffeeBeanClassifier:
     """Predict coffee bean quality classes (`Defect`, `Peaberry`, `Premium`) on BGR images."""
 
@@ -100,7 +104,7 @@ class CoffeeBeanClassifier:
         segmentation = segment_single_bean(image_bgr, size=IMAGE_SIZE)
         mask = segmentation["mask"]
         if int(np.count_nonzero(mask)) == 0:
-            raise ValueError("Tidak ada biji kopi yang terdeteksi pada citra.")
+            raise NoBeanDetectedError("Tidak ada biji kopi yang terdeteksi pada citra.")
 
         features = extract_features(segmentation["roi_bgr"], mask)
         probabilities, predicted_class, confidence = self._classify(features)
@@ -224,4 +228,9 @@ def _draw_overlay(
     return canvas
 
 
-__all__ = ["CoffeeBeanClassifier", "ModelBundleError", "REQUIRED_BUNDLE_KEYS"]
+__all__ = [
+    "CoffeeBeanClassifier",
+    "ModelBundleError",
+    "NoBeanDetectedError",
+    "REQUIRED_BUNDLE_KEYS",
+]

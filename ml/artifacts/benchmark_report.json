@@ -1,0 +1,741 @@
+{
+  "is_mock": false,
+  "dataset_summary": {
+    "name": "USK-Coffee",
+    "classes": [
+      "Defect",
+      "Peaberry",
+      "Premium"
+    ],
+    "total_samples": 3616,
+    "per_class": {
+      "Defect": 1216,
+      "Peaberry": 1200,
+      "Premium": 1200
+    },
+    "split": {
+      "train": 2532,
+      "val": 542,
+      "test": 542
+    }
+  },
+  "winner": {
+    "name": "SVM (RBF) + All Features",
+    "uses_pca": false,
+    "test_accuracy": 0.9077,
+    "macro_f1": 0.9076
+  },
+  "models": [
+    {
+      "name": "SVM (RBF)",
+      "variant": "All Features",
+      "uses_pca": false,
+      "n_features": 49,
+      "cv_accuracy": 0.9096,
+      "val_accuracy": 0.917,
+      "test_accuracy": 0.9077,
+      "macro_precision": 0.9079,
+      "macro_recall": 0.9078,
+      "macro_f1": 0.9076,
+      "roc_auc": 0.9824,
+      "best_params": {
+        "C": 50.0,
+        "gamma": 0.01
+      },
+      "confusion_matrix": [
+        [
+          163,
+          8,
+          11
+        ],
+        [
+          7,
+          169,
+          4
+        ],
+        [
+          9,
+          11,
+          160
+        ]
+      ],
+      "per_class": {
+        "Defect": {
+          "precision": 0.9106,
+          "recall": 0.8956,
+          "f1": 0.903,
+          "support": 182
+        },
+        "Peaberry": {
+          "precision": 0.8989,
+          "recall": 0.9389,
+          "f1": 0.9185,
+          "support": 180
+        },
+        "Premium": {
+          "precision": 0.9143,
+          "recall": 0.8889,
+          "f1": 0.9014,
+          "support": 180
+        }
+      }
+    },
+    {
+      "name": "SVM (RBF)",
+      "variant": "PCA (95%)",
+      "uses_pca": true,
+      "n_features": 10,
+      "cv_accuracy": 0.8653,
+      "val_accuracy": 0.8875,
+      "test_accuracy": 0.8524,
+      "macro_precision": 0.8538,
+      "macro_recall": 0.8524,
+      "macro_f1": 0.8521,
+      "roc_auc": 0.9573,
+      "best_params": {
+        "C": 1.0,
+        "gamma": 0.05
+      },
+      "confusion_matrix": [
+        [
+          157,
+          12,
+          13
+        ],
+        [
+          11,
+          162,
+          7
+        ],
+        [
+          24,
+          13,
+          143
+        ]
+      ],
+      "per_class": {
+        "Defect": {
+          "precision": 0.8177,
+          "recall": 0.8626,
+          "f1": 0.8396,
+          "support": 182
+        },
+        "Peaberry": {
+          "precision": 0.8663,
+          "recall": 0.9,
+          "f1": 0.8828,
+          "support": 180
+        },
+        "Premium": {
+          "precision": 0.8773,
+          "recall": 0.7944,
+          "f1": 0.8338,
+          "support": 180
+        }
+      }
+    },
+    {
+      "name": "Random Forest",
+      "variant": "All Features",
+      "uses_pca": false,
+      "n_features": 49,
+      "cv_accuracy": 0.8697,
+      "val_accuracy": 0.8911,
+      "test_accuracy": 0.8616,
+      "macro_precision": 0.8619,
+      "macro_recall": 0.8616,
+      "macro_f1": 0.8615,
+      "roc_auc": 0.9617,
+      "best_params": {
+        "max_depth": null,
+        "min_samples_split": 2,
+        "n_estimators": 300
+      },
+      "confusion_matrix": [
+        [
+          159,
+          6,
+          17
+        ],
+        [
+          13,
+          160,
+          7
+        ],
+        [
+          17,
+          15,
+          148
+        ]
+      ],
+      "per_class": {
+        "Defect": {
+          "precision": 0.8413,
+          "recall": 0.8736,
+          "f1": 0.8571,
+          "support": 182
+        },
+        "Peaberry": {
+          "precision": 0.884,
+          "recall": 0.8889,
+          "f1": 0.8864,
+          "support": 180
+        },
+        "Premium": {
+          "precision": 0.8605,
+          "recall": 0.8222,
+          "f1": 0.8409,
+          "support": 180
+        }
+      }
+    },
+    {
+      "name": "Random Forest",
+      "variant": "PCA (95%)",
+      "uses_pca": true,
+      "n_features": 10,
+      "cv_accuracy": 0.8416,
+      "val_accuracy": 0.8598,
+      "test_accuracy": 0.8229,
+      "macro_precision": 0.8247,
+      "macro_recall": 0.8228,
+      "macro_f1": 0.8225,
+      "roc_auc": 0.946,
+      "best_params": {
+        "max_depth": 20,
+        "min_samples_split": 2,
+        "n_estimators": 200
+      },
+      "confusion_matrix": [
+        [
+          155,
+          14,
+          13
+        ],
+        [
+          17,
+          153,
+          10
+        ],
+        [
+          20,
+          22,
+          138
+        ]
+      ],
+      "per_class": {
+        "Defect": {
+          "precision": 0.8073,
+          "recall": 0.8516,
+          "f1": 0.8289,
+          "support": 182
+        },
+        "Peaberry": {
+          "precision": 0.8095,
+          "recall": 0.85,
+          "f1": 0.8293,
+          "support": 180
+        },
+        "Premium": {
+          "precision": 0.8571,
+          "recall": 0.7667,
+          "f1": 0.8094,
+          "support": 180
+        }
+      }
+    },
+    {
+      "name": "KNN",
+      "variant": "All Features",
+      "uses_pca": false,
+      "n_features": 49,
+      "cv_accuracy": 0.8314,
+      "val_accuracy": 0.8616,
+      "test_accuracy": 0.8266,
+      "macro_precision": 0.8329,
+      "macro_recall": 0.827,
+      "macro_f1": 0.8249,
+      "roc_auc": 0.9457,
+      "best_params": {
+        "metric": "euclidean",
+        "n_neighbors": 11,
+        "weights": "distance"
+      },
+      "confusion_matrix": [
+        [
+          130,
+          22,
+          30
+        ],
+        [
+          7,
+          165,
+          8
+        ],
+        [
+          8,
+          19,
+          153
+        ]
+      ],
+      "per_class": {
+        "Defect": {
+          "precision": 0.8966,
+          "recall": 0.7143,
+          "f1": 0.7951,
+          "support": 182
+        },
+        "Peaberry": {
+          "precision": 0.801,
+          "recall": 0.9167,
+          "f1": 0.8549,
+          "support": 180
+        },
+        "Premium": {
+          "precision": 0.801,
+          "recall": 0.85,
+          "f1": 0.8248,
+          "support": 180
+        }
+      }
+    },
+    {
+      "name": "KNN",
+      "variant": "PCA (95%)",
+      "uses_pca": true,
+      "n_features": 10,
+      "cv_accuracy": 0.825,
+      "val_accuracy": 0.8358,
+      "test_accuracy": 0.8247,
+      "macro_precision": 0.8278,
+      "macro_recall": 0.825,
+      "macro_f1": 0.8237,
+      "roc_auc": 0.9315,
+      "best_params": {
+        "metric": "manhattan",
+        "n_neighbors": 9,
+        "weights": "uniform"
+      },
+      "confusion_matrix": [
+        [
+          136,
+          17,
+          29
+        ],
+        [
+          4,
+          165,
+          11
+        ],
+        [
+          15,
+          19,
+          146
+        ]
+      ],
+      "per_class": {
+        "Defect": {
+          "precision": 0.8774,
+          "recall": 0.7473,
+          "f1": 0.8071,
+          "support": 182
+        },
+        "Peaberry": {
+          "precision": 0.8209,
+          "recall": 0.9167,
+          "f1": 0.8661,
+          "support": 180
+        },
+        "Premium": {
+          "precision": 0.7849,
+          "recall": 0.8111,
+          "f1": 0.7978,
+          "support": 180
+        }
+      }
+    },
+    {
+      "name": "LDA",
+      "variant": "All Features",
+      "uses_pca": false,
+      "n_features": 49,
+      "cv_accuracy": 0.8539,
+      "val_accuracy": 0.8487,
+      "test_accuracy": 0.8542,
+      "macro_precision": 0.8555,
+      "macro_recall": 0.8543,
+      "macro_f1": 0.8544,
+      "roc_auc": 0.9612,
+      "best_params": {
+        "solver": "svd"
+      },
+      "confusion_matrix": [
+        [
+          152,
+          13,
+          17
+        ],
+        [
+          5,
+          158,
+          17
+        ],
+        [
+          13,
+          14,
+          153
+        ]
+      ],
+      "per_class": {
+        "Defect": {
+          "precision": 0.8941,
+          "recall": 0.8352,
+          "f1": 0.8636,
+          "support": 182
+        },
+        "Peaberry": {
+          "precision": 0.8541,
+          "recall": 0.8778,
+          "f1": 0.8658,
+          "support": 180
+        },
+        "Premium": {
+          "precision": 0.8182,
+          "recall": 0.85,
+          "f1": 0.8338,
+          "support": 180
+        }
+      }
+    },
+    {
+      "name": "LDA",
+      "variant": "PCA (95%)",
+      "uses_pca": true,
+      "n_features": 10,
+      "cv_accuracy": 0.7615,
+      "val_accuracy": 0.7565,
+      "test_accuracy": 0.7675,
+      "macro_precision": 0.7679,
+      "macro_recall": 0.7676,
+      "macro_f1": 0.7675,
+      "roc_auc": 0.9084,
+      "best_params": {
+        "solver": "svd"
+      },
+      "confusion_matrix": [
+        [
+          136,
+          19,
+          27
+        ],
+        [
+          17,
+          143,
+          20
+        ],
+        [
+          20,
+          23,
+          137
+        ]
+      ],
+      "per_class": {
+        "Defect": {
+          "precision": 0.7861,
+          "recall": 0.7473,
+          "f1": 0.7662,
+          "support": 182
+        },
+        "Peaberry": {
+          "precision": 0.773,
+          "recall": 0.7944,
+          "f1": 0.7836,
+          "support": 180
+        },
+        "Premium": {
+          "precision": 0.7446,
+          "recall": 0.7611,
+          "f1": 0.7527,
+          "support": 180
+        }
+      }
+    }
+  ],
+  "ablation": [
+    {
+      "group": "Color Only",
+      "n_features": 18,
+      "best_model": "SVM (RBF)",
+      "test_accuracy": 0.8376,
+      "macro_f1": 0.837
+    },
+    {
+      "group": "Texture Only",
+      "n_features": 26,
+      "best_model": "SVM (RBF)",
+      "test_accuracy": 0.7472,
+      "macro_f1": 0.7451
+    },
+    {
+      "group": "Shape Only",
+      "n_features": 5,
+      "best_model": "SVM (RBF)",
+      "test_accuracy": 0.6605,
+      "macro_f1": 0.6525
+    },
+    {
+      "group": "All Combined",
+      "n_features": 49,
+      "best_model": "SVM (RBF)",
+      "test_accuracy": 0.9077,
+      "macro_f1": 0.9076
+    }
+  ],
+  "mdi_feature_importance": [
+    {
+      "feature": "lab_a_mean",
+      "group": "Color",
+      "importance": 0.072262
+    },
+    {
+      "feature": "lab_a_std",
+      "group": "Color",
+      "importance": 0.062231
+    },
+    {
+      "feature": "solidity",
+      "group": "Shape",
+      "importance": 0.057104
+    },
+    {
+      "feature": "hsv_s_mean",
+      "group": "Color",
+      "importance": 0.052049
+    },
+    {
+      "feature": "area",
+      "group": "Shape",
+      "importance": 0.049473
+    },
+    {
+      "feature": "lab_b_mean",
+      "group": "Color",
+      "importance": 0.041536
+    },
+    {
+      "feature": "contrast_deg0",
+      "group": "Texture",
+      "importance": 0.033839
+    },
+    {
+      "feature": "contrast_deg135",
+      "group": "Texture",
+      "importance": 0.030097
+    },
+    {
+      "feature": "gray_std",
+      "group": "Texture",
+      "importance": 0.02651
+    },
+    {
+      "feature": "lab_l_std",
+      "group": "Color",
+      "importance": 0.026104
+    },
+    {
+      "feature": "contrast_deg45",
+      "group": "Texture",
+      "importance": 0.025996
+    },
+    {
+      "feature": "contrast_deg90",
+      "group": "Texture",
+      "importance": 0.025626
+    },
+    {
+      "feature": "circularity",
+      "group": "Shape",
+      "importance": 0.025267
+    },
+    {
+      "feature": "rgb_b_std",
+      "group": "Color",
+      "importance": 0.025055
+    },
+    {
+      "feature": "lab_b_std",
+      "group": "Color",
+      "importance": 0.024866
+    },
+    {
+      "feature": "eccentricity",
+      "group": "Shape",
+      "importance": 0.022818
+    },
+    {
+      "feature": "hsv_h_std",
+      "group": "Color",
+      "importance": 0.022741
+    },
+    {
+      "feature": "rgb_g_std",
+      "group": "Color",
+      "importance": 0.02193
+    },
+    {
+      "feature": "hsv_h_mean",
+      "group": "Color",
+      "importance": 0.021364
+    },
+    {
+      "feature": "perimeter",
+      "group": "Shape",
+      "importance": 0.021318
+    },
+    {
+      "feature": "hsv_v_std",
+      "group": "Color",
+      "importance": 0.01872
+    },
+    {
+      "feature": "rgb_r_mean",
+      "group": "Color",
+      "importance": 0.016076
+    },
+    {
+      "feature": "rgb_b_mean",
+      "group": "Color",
+      "importance": 0.015828
+    },
+    {
+      "feature": "rgb_r_std",
+      "group": "Color",
+      "importance": 0.015474
+    },
+    {
+      "feature": "hsv_v_mean",
+      "group": "Color",
+      "importance": 0.015288
+    },
+    {
+      "feature": "correlation_deg90",
+      "group": "Texture",
+      "importance": 0.013728
+    },
+    {
+      "feature": "dissimilarity_deg45",
+      "group": "Texture",
+      "importance": 0.013137
+    },
+    {
+      "feature": "dissimilarity_deg90",
+      "group": "Texture",
+      "importance": 0.0127
+    },
+    {
+      "feature": "hsv_s_std",
+      "group": "Color",
+      "importance": 0.012559
+    },
+    {
+      "feature": "dissimilarity_deg0",
+      "group": "Texture",
+      "importance": 0.012539
+    },
+    {
+      "feature": "dissimilarity_deg135",
+      "group": "Texture",
+      "importance": 0.012196
+    },
+    {
+      "feature": "rgb_g_mean",
+      "group": "Color",
+      "importance": 0.011327
+    },
+    {
+      "feature": "gray_mean",
+      "group": "Texture",
+      "importance": 0.010918
+    },
+    {
+      "feature": "correlation_deg135",
+      "group": "Texture",
+      "importance": 0.010917
+    },
+    {
+      "feature": "lab_l_mean",
+      "group": "Color",
+      "importance": 0.010904
+    },
+    {
+      "feature": "homogeneity_deg0",
+      "group": "Texture",
+      "importance": 0.010871
+    },
+    {
+      "feature": "correlation_deg45",
+      "group": "Texture",
+      "importance": 0.010441
+    },
+    {
+      "feature": "homogeneity_deg90",
+      "group": "Texture",
+      "importance": 0.009738
+    },
+    {
+      "feature": "correlation_deg0",
+      "group": "Texture",
+      "importance": 0.009523
+    },
+    {
+      "feature": "homogeneity_deg135",
+      "group": "Texture",
+      "importance": 0.009497
+    },
+    {
+      "feature": "homogeneity_deg45",
+      "group": "Texture",
+      "importance": 0.008508
+    },
+    {
+      "feature": "ASM_deg90",
+      "group": "Texture",
+      "importance": 0.00678
+    },
+    {
+      "feature": "energy_deg45",
+      "group": "Texture",
+      "importance": 0.006635
+    },
+    {
+      "feature": "ASM_deg0",
+      "group": "Texture",
+      "importance": 0.006429
+    },
+    {
+      "feature": "ASM_deg135",
+      "group": "Texture",
+      "importance": 0.006385
+    },
+    {
+      "feature": "energy_deg90",
+      "group": "Texture",
+      "importance": 0.006335
+    },
+    {
+      "feature": "energy_deg135",
+      "group": "Texture",
+      "importance": 0.006276
+    },
+    {
+      "feature": "ASM_deg45",
+      "group": "Texture",
+      "importance": 0.006276
+    },
+    {
+      "feature": "energy_deg0",
+      "group": "Texture",
+      "importance": 0.005808
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    # Bind strictly to VPS loopback so cloudflared (network_mode: host) reaches
+    # the API at http://127.0.0.1:${COFFEE_API_PORT:-8001} without exposing port
+    # on 0.0.0.0 or colliding with another FastAPI service on port 8000.
+    ports:
+      - "127.0.0.1:${COFFEE_API_PORT:-8001}:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - COFFEE_DB_PATH=/app/data/coffee.db
+      - COFFEE_STORAGE_DIR=/app/storage
+      - COFFEE_SAMPLES_DIR=/app/ml/artifacts/samples
+      - COFFEE_BENCHMARK_REPORT_PATH=/app/ml/artifacts/benchmark_report.json
+      - COFFEE_MODEL_BUNDLE_PATH=/app/ml/artifacts/model_bundle.joblib
+      - COFFEE_MAX_UPLOAD_BYTES=${COFFEE_MAX_UPLOAD_BYTES:-15728640}
+      - COFFEE_CORS_ORIGINS=${COFFEE_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+    volumes:
+      - coffee_data:/app/data
+      - coffee_storage:/app/storage
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+volumes:
+  coffee_data:
+  coffee_storage:

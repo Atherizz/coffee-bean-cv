@@ -40,8 +40,16 @@ class TrainedClassifier:
         self._classifier = classifier
 
     def predict(self, image_bgr: np.ndarray, mode: str) -> tuple[InspectionOutcome, StageImages]:
+        from ml.inference import NoBeanDetectedError
+
         try:
             output = self._classifier.predict(image_bgr, mode=mode)
+        except NoBeanDetectedError as exc:
+            raise NoBeanDetected() from exc
+        except ValueError as exc:
+            if "Tidak ada biji" in str(exc):
+                raise NoBeanDetected() from exc
+            raise ModelInferenceFailed(f"{type(exc).__name__}: {exc}") from exc
         except NotImplementedError as exc:
             raise ModelInferenceFailed(str(exc)) from exc
         except Exception as exc:  # the model is third-party code; surface it as a domain error
