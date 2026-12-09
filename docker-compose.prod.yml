@@ -4,11 +4,6 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
-    # Bind strictly to VPS loopback so cloudflared (network_mode: host) reaches
-    # the API at http://127.0.0.1:${COFFEE_API_PORT:-8001} without exposing port
-    # on 0.0.0.0 or colliding with another FastAPI service on port 8000.
-    ports:
-      - "127.0.0.1:${COFFEE_API_PORT:-8001}:8000"
     env_file:
       - path: .env
         required: false
@@ -23,12 +18,18 @@ services:
     volumes:
       - coffee_data:/app/data
       - coffee_storage:/app/storage
+    networks:
+      - dokploy-network
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
       interval: 15s
       timeout: 5s
       start_period: 15s
       retries: 3
+
+networks:
+  dokploy-network:
+    external: true
 
 volumes:
   coffee_data:
